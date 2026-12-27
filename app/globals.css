@@ -81,6 +81,24 @@
   }
 }
 
+@keyframes star-twinkle {
+  0%, 100% { opacity: 0.7; transform: scale(1); }
+  40% { opacity: 1; transform: scale(1.12); }
+}
+
+@keyframes star-invite {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.35); }
+}
+
+.star-twinkle { animation: star-twinkle 4s ease-in-out infinite; }
+.star-invite { animation: star-invite 2.4s ease-in-out infinite; }
+[inert] .star-twinkle { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  .star-twinkle, .star-invite { animation: none; }
+}
+
 .odometer-clip {
   overflow: hidden;
   display: inline-block;
