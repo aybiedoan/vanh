@@ -18,3 +18,11 @@ test('sinh nhật chỉ hiện trong năm 2026', () => {
   assert.equal(isOccasion('birthday', new Date('2026-09-26T12:00:00+07:00')), true)
   assert.equal(isOccasion('birthday', new Date('2027-09-26T12:00:00+07:00')), false)
 })
+
+test('Noel muộn mở từ 27 đến hết 31/12/2026', () => {
+  assert.equal(isOccasion('christmas', new Date('2026-12-26T23:59:59+07:00')), false)
+  assert.equal(isOccasion('christmas', new Date('2026-12-27T00:00:00+07:00')), true)
+  assert.equal(isOccasion('christmas', new Date('2026-12-31T23:59:59+07:00')), true)
+  assert.equal(isOccasion('christmas', new Date('2027-01-01T00:00:00+07:00')), false)
+  assert.equal(isOccasion('christmas', new Date('2027-12-28T12:00:00+07:00')), false)
+})
