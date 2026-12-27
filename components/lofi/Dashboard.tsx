@@ -1,11 +1,12 @@
 'use client'
 
-import { useState, useRef } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useRef } from 'react'
+import { motion } from 'framer-motion'
 import { Gift } from 'lucide-react'
 import PomodoroTimer from './pomodoro/PomodoroTimer'
 import PlaylistWidget from './PlaylistWidget'
 import EnergyBubble from './EnergyBubble'
+import CornerButton from './CornerButton'
 import ConfessionLetterModal from './ConfessionLetter'
 import BirthdayOverlay from './BirthdayOverlay'
 import { asset } from '@/lib/asset'
@@ -65,7 +66,7 @@ export default function Dashboard({ onOpenShowroom }: { onOpenShowroom: () => vo
 
         <BirthdayOverlay />
 
-        <GiftPortalButton onOpen={onOpenShowroom} />
+        <CornerButton icon={Gift} label="Quà 1/6 nè, mở ra xem đi" glow onClick={onOpenShowroom} />
       </motion.div>
       </div>
 
@@ -76,58 +77,6 @@ export default function Dashboard({ onOpenShowroom }: { onOpenShowroom: () => vo
         className="absolute top-7 right-8 z-20 text-right pointer-events-none"
       />
       
-    </div>
-  )
-}
-
-function GiftPortalButton({ onOpen }: { onOpen: () => void }) {
-  const [hovered, setHovered] = useState(false)
-  return (
-    <div className="relative flex items-center justify-end">
-      <AnimatePresence>
-        {hovered && (
-          <motion.span
-            initial={{ opacity: 0, x: 8 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 8 }}
-            transition={{ duration: 0.18 }}
-            className="absolute right-12 whitespace-nowrap text-xs tracking-wide pointer-events-none select-none"
-            style={{ fontFamily: 'var(--font-body)', color: 'hsl(332 80% 88%)' }}
-          >
-            Quà 1/6 nè, mở ra xem đi
-          </motion.span>
-        )}
-      </AnimatePresence>
-      <motion.button
-        onClick={onOpen}
-        onHoverStart={() => setHovered(true)}
-        onHoverEnd={() => setHovered(false)}
-        whileHover={{ scale: 1.12 }}
-        whileTap={{ scale: 0.93 }}
-        className="w-10 h-10 flex items-center justify-center rounded-full cursor-pointer select-none text-lg"
-        style={{
-          background: 'rgba(255, 220, 235, 0.12)',
-          border: '1px solid rgba(255, 200, 220, 0.28)',
-          color: '#ffe3f1',
-          backdropFilter: 'blur(12px)',
-        }}
-        animate={{
-          boxShadow: [
-            '0 0 16px hsl(332 80% 55% / 0.15)',
-            '0 0 28px hsl(332 80% 55% / 0.35)',
-            '0 0 16px hsl(332 80% 55% / 0.15)',
-          ],
-        }}
-        transition={{ repeat: Infinity, duration: 2.8, ease: 'easeInOut' }}
-      >
-        <motion.span
-          animate={{ scale: [1, 1.25, 1], rotate: [0, -8, 8, 0] }}
-          transition={{ repeat: Infinity, duration: 2.5, ease: 'easeInOut' }}
-          style={{ display: 'inline-block' }}
-        >
-          <Gift size={18} strokeWidth={1.75} />
-        </motion.span>
-      </motion.button>
     </div>
   )
 }

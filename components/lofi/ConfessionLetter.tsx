@@ -7,6 +7,7 @@ import { asset } from '@/lib/asset'
 import { createTrack, holdPlaylist, type Track } from '@/lib/audio/background'
 import { isOccasion } from '@/lib/occasions'
 import { useTypewriter } from '@/hooks/useTypewriter'
+import CornerButton from './CornerButton'
 
 function TypingText({ text, onComplete }: { text: string; onComplete?: () => void }) {
   const soundRef = useRef<HTMLAudioElement | null>(null)
@@ -45,39 +46,6 @@ function TypingText({ text, onComplete }: { text: string; onComplete?: () => voi
         className="inline-block w-[3px] h-[22px] bg-pink-300 ml-1 translate-y-0.5"
       />
     </h2>
-  )
-}
-
-function ConfessionLetterButton({ onClick }: { onClick: () => void }) {
-  return (
-    <motion.button
-      onClick={onClick}
-      whileHover={{ 
-        scale: 1.12,
-        background: 'rgba(255, 200, 220, 0.25)',
-        borderColor: 'rgba(255, 180, 210, 0.6)',
-      }}
-      whileTap={{ scale: 0.93 }}
-      className="w-10 h-10 flex items-center justify-center rounded-full cursor-pointer select-none text-lg"
-      style={{
-        background: 'rgba(255, 220, 235, 0.12)',
-        color: '#ffe3f1',
-        backdropFilter: 'blur(12px)',
-        border: '1px solid rgba(255, 200, 220, 0.28)',
-      }}
-      animate={{
-        y: [0, -6, 0],
-        scale: [1, 1.03, 1],
-        boxShadow: [
-          '0 0 10px 1px rgba(255, 182, 193, 0.2), 0 4px 12px rgba(0,0,0,0.15)',
-          '0 0 22px 4px rgba(255, 182, 193, 0.45), 0 4px 12px rgba(0,0,0,0.15)',
-          '0 0 10px 1px rgba(255, 182, 193, 0.2), 0 4px 12px rgba(0,0,0,0.15)',
-        ],
-      }}
-      transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
-    >
-      <Mail size={18} strokeWidth={1.75} />
-    </motion.button>
   )
 }
 
@@ -123,7 +91,7 @@ function ConfessionLetterModalInner() {
 
   return (
     <>
-      <ConfessionLetterButton onClick={() => setIsOpen(true)} />
+      <CornerButton icon={Mail} label="Lá thư" glow onClick={() => setIsOpen(true)} />
 
       <AnimatePresence>
         {isOpen && (

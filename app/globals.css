@@ -62,6 +62,25 @@
   }
 }
 
+/* Nhịp sáng của quyển sách trong home.mp4 (vòng 8 giây): đỉnh ở 3s và 5.5s, dịu xuống ở 4.6s. */
+@keyframes book-glow {
+  0%, 100% { opacity: 0.35; }
+  25% { opacity: 0.5; }
+  39% { opacity: 0.9; }
+  57% { opacity: 0.3; }
+  69% { opacity: 1; }
+  80% { opacity: 0.4; }
+}
+
+.book-glow {
+  box-shadow: 0 0 22px 2px var(--book-light);
+  animation: book-glow 8s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
 .odometer-clip {
   overflow: hidden;
   display: inline-block;

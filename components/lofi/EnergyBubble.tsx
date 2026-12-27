@@ -5,6 +5,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { Sparkles } from 'lucide-react'
 import { useTypewriter } from '@/hooks/useTypewriter'
 import { bookPoint } from '@/lib/book-light'
+import CornerButton from './CornerButton'
 
 const LETTERS = [
   'Cố lên nhé, anh tin em sẽ làm được mà.',
@@ -210,7 +211,6 @@ export default function EnergyBubble() {
   const [stage, setStage] = useState<Stage | null>(null)
   const [fromBook, setFromBook] = useState({ x: 0, y: 0 })
   const [currentLetter, setCurrentLetter] = useState(LETTERS[0])
-  const [hovered, setHovered] = useState(false)
   const counterRef = useRef(0)
 
   const reduced = useReducedMotion()
@@ -270,41 +270,7 @@ export default function EnergyBubble() {
         </AnimatePresence>
       </div>
 
-      <div className="relative flex items-center justify-end">
-        <AnimatePresence>
-          {hovered && (
-            <motion.span
-              initial={{ opacity: 0, x: 8 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 8 }}
-              transition={{ duration: 0.18 }}
-              className="absolute right-12 whitespace-nowrap text-xs tracking-wide pointer-events-none select-none"
-              style={{ fontFamily: 'var(--font-body)', color: 'hsl(332 80% 88%)' }}
-            >
-              Sạc pin nhé!
-            </motion.span>
-          )}
-        </AnimatePresence>
-        <motion.button
-          onClick={handleClick}
-          onHoverStart={() => setHovered(true)}
-          onHoverEnd={() => setHovered(false)}
-          whileHover={{ scale: 1.12 }}
-          whileTap={{ scale: 0.94 }}
-          className="w-10 h-10 flex items-center justify-center rounded-full text-lg cursor-pointer select-none"
-          style={{ background: 'rgba(255, 220, 235, 0.12)', border: '1px solid rgba(255, 200, 220, 0.28)', color: '#ffe3f1', backdropFilter: 'blur(12px)' }}
-          animate={{
-            boxShadow: [
-              '0 0 16px hsl(332 80% 55% / 0.15)',
-              '0 0 28px hsl(332 80% 55% / 0.35)',
-              '0 0 16px hsl(332 80% 55% / 0.15)',
-            ],
-          }}
-          transition={{ repeat: Infinity, duration: 2.5, ease: 'easeInOut' }}
-        >
-          <Sparkles size={18} strokeWidth={1.75} />
-        </motion.button>
-      </div>
+      <CornerButton icon={Sparkles} label="Sạc pin nhé!" onClick={handleClick} />
 
       <AnimatePresence>
         {stage && (

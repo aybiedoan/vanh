@@ -156,7 +156,7 @@ function BeatBars() {
           }}
           transition={{
             repeat: Infinity,
-            duration: 0.9,
+            duration: 2.4,
             delay: delays[i],
             ease: 'easeInOut',
           }}

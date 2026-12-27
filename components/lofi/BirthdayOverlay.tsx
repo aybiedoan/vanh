@@ -7,6 +7,7 @@ import { asset } from '@/lib/asset'
 import { createTrack, holdPlaylist, type Track } from '@/lib/audio/background'
 import { isOccasion } from '@/lib/occasions'
 import { useTypewriter } from '@/hooks/useTypewriter'
+import CornerButton from './CornerButton'
 import {
   LOCK_1_QUESTION, LOCK_1_ANSWER,
   LOCK_2_DURATION_MS,
@@ -1080,32 +1081,7 @@ function BirthdayOverlayInner() {
 
   return (
     <>
-      <div className="relative flex items-center justify-end">
-        <motion.button
-          onClick={handleOpen}
-          whileHover={{ scale: 1.12 }}
-          whileTap={{ scale: 0.93 }}
-          className="w-10 h-10 flex items-center justify-center rounded-full cursor-pointer select-none text-lg"
-          style={{
-            background: 'rgba(255, 220, 235, 0.12)',
-            border: '1px solid rgba(255, 200, 220, 0.28)',
-            color: '#ffe3f1',
-            backdropFilter: 'blur(12px)',
-            touchAction: 'manipulation',
-          }}
-          animate={{
-            boxShadow: [
-              '0 0 10px hsl(340 80% 60% / 0.15)',
-              '0 0 24px hsl(340 80% 60% / 0.4)',
-              '0 0 10px hsl(340 80% 60% / 0.15)',
-            ],
-          }}
-          transition={{ repeat: Infinity, duration: 2.5, ease: 'easeInOut' }}
-          title="Bí mật sinh nhật"
-        >
-          <Cake size={18} strokeWidth={1.75} />
-        </motion.button>
-      </div>
+      <CornerButton icon={Cake} label="Bí mật sinh nhật" glow onClick={handleOpen} />
 
       <AnimatePresence>
         {isOpen && (
