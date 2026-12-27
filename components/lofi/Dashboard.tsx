@@ -9,6 +9,7 @@ import EnergyBubble from './EnergyBubble'
 import CornerButton from './CornerButton'
 import ConfessionLetterModal from './ConfessionLetter'
 import BirthdayOverlay from './BirthdayOverlay'
+import ChristmasWindow from './ChristmasWindow'
 import { asset } from '@/lib/asset'
 
 const VIDEO_SRC = asset('/assets/bg/home.mp4')
@@ -65,6 +66,8 @@ export default function Dashboard({ onOpenShowroom }: { onOpenShowroom: () => vo
         <EnergyBubble />
 
         <BirthdayOverlay />
+
+        <ChristmasWindow />
 
         <CornerButton icon={Gift} label="Quà 1/6 nè, mở ra xem đi" glow onClick={onOpenShowroom} />
       </motion.div>
