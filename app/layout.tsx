@@ -4,12 +4,12 @@ import './globals.css'
 
 const quicksand = Quicksand({
   subsets: ['latin', 'vietnamese'],
-  weight: ['400', '500'],
+  weight: ['400', '500', '600'],
   variable: '--font-quicksand',
 })
 
 const msMadi = Ms_Madi({
-  subsets: ['latin'],
+  subsets: ['latin', 'vietnamese'],
   weight: ['400'],
   variable: '--font-ms-madi',
 })

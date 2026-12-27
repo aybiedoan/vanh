@@ -1,7 +1,4 @@
-// ─── Showroom Data ─────────────────────────────────────────────────────────
 // Chỉnh sửa captions và đường dẫn hình ảnh tại đây
-// Mỗi item tương ứng với một ngôi sao trong view Showroom
-// Thứ tự hiển thị sẽ theo thứ tự trong mảng này
 
 export type MemoryItem = {
   /** Đường dẫn hình ảnh, có thể là local (/assets/img/...) hoặc URL */
@@ -10,9 +7,6 @@ export type MemoryItem = {
   caption: string
 }
 
-// ─── Lời chúc hiển thị lần đầu tiên ─────────────────────────────────────────
-// Mỗi dòng sẽ được hiển thị lần lượt với hiệu ứng typewriter
-// Giới hạn 2-3 dòng xuất hiện cùng lúc, các dòng cũ sẽ biến mất
 // export const GREETING_LINES: string[] = [
 //   '...',
 //   'Gửi ngại ngùng gơ...',
@@ -49,7 +43,6 @@ export const GREETING_LINES: string[] = [
   'Đọc một lần là đủ rùi',
 ];
 
-// ─── Danh sách ảnh và caption ───────────────────────────────────────────────
 export const MEMORIES: MemoryItem[] = [
   { image: "assets/img/memory-01.webp", caption: "eooo, đoán xem, vanh với gấu, ai cute hơn ☺️" },
   { image: "assets/img/memory-02.webp", caption: "Nhìn quạo dị thui chứ deth lắm đó nha" },
@@ -92,7 +85,6 @@ export const MEMORIES: MemoryItem[] = [
   { image: "assets/img/memory-39.webp", caption: "sinh nhật ai nèe" }
 ]
 
-// Fallback image generator khi không tìm thấy ảnh
 export function getFallbackImage(index: number): string {
   return `https://picsum.photos/seed/lofi${index + 1}/800/600`
 }

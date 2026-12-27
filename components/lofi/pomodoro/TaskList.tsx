@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Plus, X } from 'lucide-react'
 import type { Task } from '@/lib/pomodoro/types'
-import type { PomodoroStats } from '@/hooks/usePomodoro'
+import type { PomodoroStats } from '@/lib/pomodoro/cycle'
 import TaskItem from './TaskItem'
 
 function formatHHMM(d: Date): string {
@@ -49,7 +49,6 @@ export default function TaskList({
       className="mt-5 pt-4 border-t xl:mt-0 xl:pt-0 xl:border-t-0"
       style={{ borderColor: 'rgba(255, 255, 255, 0.04)' }}
     >
-      {/* Header */}
       <div className="flex items-center justify-between mb-2">
         <span
           className="uppercase"
@@ -66,10 +65,10 @@ export default function TaskList({
           whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.94 }}
           onClick={() => setOpen((v) => !v)}
-          className="flex items-center justify-center cursor-pointer"
+          className="tap-area flex items-center justify-center cursor-pointer"
           style={{
-            width: 26,
-            height: 26,
+            width: 32,
+            height: 32,
             borderRadius: '50%',
             background: 'rgba(255, 255, 255, 0.05)',
             border: '1px solid rgba(255, 200, 220, 0.06)',
@@ -77,11 +76,10 @@ export default function TaskList({
           }}
           title="Thêm task"
         >
-          {open ? <X size={13} /> : <Plus size={13} />}
+          {open ? <X size={16} /> : <Plus size={16} />}
         </motion.button>
       </div>
 
-      {/* Inline add form */}
       <AnimatePresence initial={false}>
         {open && (
           <motion.div
@@ -101,7 +99,7 @@ export default function TaskList({
                   if (e.key === 'Escape') setOpen(false)
                 }}
                 placeholder="Tên task..."
-                className="flex-1 bg-transparent text-xs outline-none placeholder:text-[#ffe3f1]/40"
+                className="flex-1 bg-transparent text-xs outline-none placeholder:text-[#ffe3f1]/70"
                 style={{ fontFamily: 'var(--font-body)', color: '#ffe3f1' }}
               />
               <input
@@ -125,24 +123,23 @@ export default function TaskList({
                 whileHover={{ scale: 1.08 }}
                 whileTap={{ scale: 0.94 }}
                 onClick={submit}
-                className="flex items-center justify-center cursor-pointer"
+                className="tap-area flex items-center justify-center cursor-pointer"
                 style={{
-                  width: 26,
-                  height: 26,
+                  width: 32,
+                  height: 32,
                   borderRadius: '50%',
                   background: 'hsl(332 80% 70% / 0.22)',
                   border: '1px solid hsl(332 80% 70% / 0.45)',
                   color: 'hsl(332 90% 88%)',
                 }}
               >
-                <Plus size={13} />
+                <Plus size={16} />
               </motion.button>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* List */}
       <div className="flex flex-col gap-1 no-scrollbar" style={{ maxHeight: 180, overflowY: 'auto' }}>
         {tasks.length === 0 && (
           <p
@@ -150,7 +147,7 @@ export default function TaskList({
             style={{
               fontFamily: 'var(--font-body)',
               fontSize: '0.72rem',
-              color: 'rgba(255,220,235,0.35)',
+              color: 'rgba(255,220,235,0.7)',
             }}
           >
             Chưa có task nào...
@@ -169,7 +166,6 @@ export default function TaskList({
         ))}
       </div>
 
-      {/* Stats */}
       {stats.totalRemaining > 0 && stats.finishAt && (
         <p
           className="mt-3 text-center"

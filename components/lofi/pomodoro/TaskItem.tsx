@@ -28,10 +28,9 @@ export default function TaskItem({
           : '2px solid transparent',
       }}
     >
-      {/* Check */}
       <button
         onClick={() => onToggle(task.id)}
-        className="flex items-center justify-center cursor-pointer flex-shrink-0"
+        className="tap-area flex items-center justify-center cursor-pointer flex-shrink-0"
         style={{
           width: 20,
           height: 20,
@@ -41,7 +40,7 @@ export default function TaskItem({
             : 'transparent',
           border: task.isCompleted
             ? '1px solid hsl(332 80% 70%)'
-            : '1px solid rgba(255, 255, 255, 0.22)',
+            : '1px solid rgba(255, 255, 255, 0.5)',
           color: 'hsl(332 90% 92%)',
         }}
         title={task.isCompleted ? 'Đánh dấu chưa xong' : 'Đánh dấu xong'}
@@ -49,18 +48,17 @@ export default function TaskItem({
         {task.isCompleted && <Check size={11} />}
       </button>
 
-      {/* Title (clickable to activate) + estimate stepper */}
       <button
         onClick={() => onActivate(task.id)}
         className="flex-1 flex flex-col items-start min-w-0 cursor-pointer text-left"
       >
         <span
-          className="truncate w-full"
+          className="line-clamp-2 w-full"
           style={{
             fontFamily: 'var(--font-body)',
             fontSize: '0.82rem',
             color: task.isCompleted
-              ? 'rgba(255,220,235,0.4)'
+              ? 'rgba(255,220,235,0.65)'
               : '#ffe3f1',
             textDecoration: task.isCompleted ? 'line-through' : 'none',
           }}
@@ -69,18 +67,17 @@ export default function TaskItem({
         </span>
       </button>
 
-      {/* Est stepper (+/-) */}
       <div
         className="flex items-center gap-0.5 flex-shrink-0"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           onClick={() => onUpdateEstimate(task.id, -1)}
-          className="hidden sm:flex items-center justify-center cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity"
-          style={{ width: 18, height: 18, color: 'rgba(255,220,235,0.55)' }}
+          className="tap-area hidden sm:flex pointer-coarse:flex items-center justify-center cursor-pointer opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 transition-opacity"
+          style={{ width: 24, height: 24, color: 'rgba(255,220,235,0.8)' }}
           title="Giảm dự kiến"
         >
-          <Minus size={11} />
+          <Minus size={14} />
         </button>
         <span
           className="px-2 py-0.5 rounded-full tabular-nums flex-shrink-0"
@@ -96,25 +93,24 @@ export default function TaskItem({
         </span>
         <button
           onClick={() => onUpdateEstimate(task.id, 1)}
-          className="hidden sm:flex items-center justify-center cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity"
-          style={{ width: 18, height: 18, color: 'rgba(255,220,235,0.55)' }}
+          className="tap-area hidden sm:flex pointer-coarse:flex items-center justify-center cursor-pointer opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 transition-opacity"
+          style={{ width: 24, height: 24, color: 'rgba(255,220,235,0.8)' }}
           title="Tăng dự kiến"
         >
-          <Plus size={11} />
+          <Plus size={14} />
         </button>
       </div>
 
-      {/* Delete */}
       <button
         onClick={() => onRemove(task.id)}
-        className="flex items-center justify-center flex-shrink-0 cursor-pointer transition-all
-          opacity-0 group-hover:opacity-100
+        className="tap-area flex items-center justify-center flex-shrink-0 cursor-pointer transition-all
+          opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100
           hover:scale-110 active:scale-95
           text-[#ffe3f1]/70 hover:text-white"
-        style={{ width: 22, height: 22 }}
+        style={{ width: 28, height: 28 }}
         title="Xoá task"
       >
-        <Trash2 size={13} />
+        <Trash2 size={15} />
       </button>
     </div>
   )

@@ -14,7 +14,6 @@ function getCtx(): AudioContext | null {
   return ctx
 }
 
-// Chuông 2 nốt (A5 → E6) decay mượt, trang nhã.
 export function playBell(volume = 0.6): void {
   const a = getCtx()
   if (!a) return

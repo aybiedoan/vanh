@@ -13,7 +13,6 @@ export const DEFAULT_SETTINGS: PomodoroSettings = {
   volume: 0.6,
 }
 
-// Cả 3 mode dùng chung một hệ màu mint pastel — lấy đúng tông của "Nghỉ ngắn".
 export const MODE_META: Record<
   PomodoroMode,
   { label: string; hue: number; sat: number; light: number }

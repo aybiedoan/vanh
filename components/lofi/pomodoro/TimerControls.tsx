@@ -29,15 +29,15 @@ export default function TimerControls({
         title="Đặt lại"
         className="flex items-center justify-center cursor-pointer transition-colors"
         style={{
-          width: 38,
-          height: 38,
+          width: 44,
+          height: 44,
           borderRadius: '50%',
           background: 'rgba(255, 255, 255, 0.05)',
           border: '1px solid rgba(255, 200, 220, 0.06)',
           color: '#ffe3f1',
         }}
       >
-        <RotateCcw size={15} />
+        <RotateCcw size={17} />
       </button>
 
       <motion.button
@@ -60,7 +60,7 @@ export default function TimerControls({
           boxShadow: `0 0 18px hsl(${meta.hue} ${meta.sat}% ${meta.light}% / 0.22)`,
         }}
       >
-        {isRunning ? <Pause size={15} /> : <Play size={15} />}
+        {isRunning ? <Pause size={17} /> : <Play size={17} />}
         <span className="whitespace-nowrap">{isRunning ? 'Tạm dừng' : 'Bắt đầu'}</span>
       </motion.button>
 
@@ -69,15 +69,15 @@ export default function TimerControls({
         title="Bỏ qua"
         className="flex items-center justify-center cursor-pointer transition-colors"
         style={{
-          width: 38,
-          height: 38,
+          width: 44,
+          height: 44,
           borderRadius: '50%',
           background: 'rgba(255, 255, 255, 0.05)',
           border: '1px solid rgba(255, 200, 220, 0.06)',
           color: '#ffe3f1',
         }}
       >
-        <SkipForward size={15} />
+        <SkipForward size={17} />
       </button>
     </div>
   )

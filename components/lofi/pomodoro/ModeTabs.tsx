@@ -20,14 +20,14 @@ export default function ModeTabs({
           <button
             key={m}
             onClick={() => onSelect(m)}
-            className="relative px-3.5 py-1.5 rounded-full transition-colors cursor-pointer"
+            className="tap-area px-3.5 py-1.5 rounded-full transition-colors cursor-pointer"
             style={{
               fontFamily: 'var(--font-body)',
               fontSize: '0.78rem',
               letterSpacing: '0.06em',
               color: active
                 ? `hsl(${meta.hue} ${meta.sat}% ${meta.light}%)`
-                : 'rgba(255,220,235,0.55)',
+                : 'rgba(255,220,235,0.8)',
               border: '1px solid transparent',
               background: 'transparent',
             }}

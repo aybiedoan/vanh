@@ -1,7 +1,11 @@
 'use client'
 
 import { useState, useRef, useCallback, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import { Sparkles } from 'lucide-react'
+import { useTypewriter } from '@/hooks/useTypewriter'
+import { bookPoint } from '@/lib/book-light'
+import CornerButton from './CornerButton'
 
 const LETTERS = [
   'Cố lên nhé, anh tin em sẽ làm được mà.',
@@ -41,197 +45,183 @@ type Particle = {
   vy: number
 }
 
+type Stage = 'rising' | 'open' | 'reading'
+
+/** Phong thư tự đi qua từng nhịp: bay lên từ quyển sách, mở nắp, rồi tới lá thư. */
+const NEXT_BEAT: Partial<Record<Stage, { stage: Stage; afterMs: number }>> = {
+  rising: { stage: 'open', afterMs: 800 },
+  open: { stage: 'reading', afterMs: 550 },
+}
+
 const EMOJIS = ['❤️', '✨', '🍬', '🔋', '🌸', '💫', '🎀']
 
-// ─── Envelope SVG Component ───────────────────────────────────────────────────
-
-function EnvelopeSVG({
-  flapOpen,
-  paperY,
-  showSeal,
-}: {
-  flapOpen: boolean
-  paperY: number
-  showSeal: boolean
-}) {
+function EnvelopeSVG({ open }: { open: boolean }) {
+  const paperY = 28
   const W = 320
   const H = 220
-  const R = 12 // corner radius
+  const R = 12
 
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
       width={W}
       height={H}
-      style={{ display: 'block', filter: 'drop-shadow(0 20px 48px rgba(0,0,0,0.45))' }}
+      style={{
+        display: 'block',
+      }}
       overflow="visible"
     >
       <defs>
-        {/* Body gradient */}
         <linearGradient id="bodyGrad" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="hsl(340 55% 74%)" />
           <stop offset="100%" stopColor="hsl(345 52% 67%)" />
         </linearGradient>
-        {/* Bottom flap gradient (slightly darker) */}
-        <linearGradient id="bottomGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="hsl(338 50% 68%)" />
-          <stop offset="100%" stopColor="hsl(342 52% 62%)" />
+
+        <linearGradient id="innerPocketGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="hsl(340 45% 62%)" />
+          <stop offset="100%" stopColor="hsl(345 48% 55%)" />
         </linearGradient>
-        {/* Paper gradient */}
+
+        <linearGradient id="frontPocketGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="hsl(338 52% 70%)" />
+          <stop offset="100%" stopColor="hsl(342 54% 63%)" />
+        </linearGradient>
+
         <linearGradient id="paperGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="hsl(46 55% 97%)" />
-          <stop offset="100%" stopColor="hsl(40 48% 92%)" />
+          <stop offset="0%" stopColor="hsl(46 60% 98%)" />
+          <stop offset="100%" stopColor="hsl(40 50% 93%)" />
         </linearGradient>
-        {/* Flap back gradient (cream) */}
-        <linearGradient id="flapBackGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="hsl(42 48% 94%)" />
-          <stop offset="100%" stopColor="hsl(38 44% 89%)" />
-        </linearGradient>
-        {/* Clip for envelope body */}
+
         <clipPath id="envelopeClip">
           <rect x="0" y="0" width={W} height={H} rx={R} />
         </clipPath>
-        {/* Clip for paper */}
+
         <clipPath id="paperClip">
-          <rect x="20" y={paperY} width={W - 40} height={H - 10} rx="6" />
+          <rect x="0" y={-H} width={W} height={H * 2} rx={R} />
         </clipPath>
+
+        <radialGradient id="sealHighlight" cx="35%" cy="30%">
+          <stop offset="0%" stopColor="rgba(255,255,255,0.4)" />
+          <stop offset="50%" stopColor="rgba(255,255,255,0.05)" />
+          <stop offset="100%" stopColor="rgba(0,0,0,0.25)" />
+        </radialGradient>
       </defs>
 
-      {/* ── Envelope body ── */}
       <rect x="0" y="0" width={W} height={H} rx={R} fill="url(#bodyGrad)" />
 
-      {/* ── Left inner side triangle (cream) ── */}
-      <polygon
-        points={`0,${H * 0.25} ${W / 2},${H * 0.65} 0,${H}`}
-        fill="hsl(44 50% 93%)"
-        opacity="0.85"
-      />
-      {/* ── Right inner side triangle (cream) ── */}
-      <polygon
-        points={`${W},${H * 0.25} ${W / 2},${H * 0.65} ${W},${H}`}
-        fill="hsl(44 50% 93%)"
-        opacity="0.85"
+      <rect
+        x="6"
+        y="6"
+        width={W - 12}
+        height={H - 12}
+        rx={R - 2}
+        fill="url(#innerPocketGrad)"
+        clipPath="url(#envelopeClip)"
       />
 
-      {/* ── Paper inside envelope ── */}
-      <g clipPath="url(#envelopeClip)">
+      <g clipPath="url(#paperClip)">
+        <motion.g
+          initial={false}
+          animate={{ y: open ? -120 : 0 }}
+          transition={{ duration: 0.4, delay: open ? 0.2 : 0, ease: 'easeOut' }}
+        >
         <rect
           x="22"
           y={paperY}
           width={W - 44}
-          height={H - 8}
+          height={H - 10}
           rx="6"
           fill="url(#paperGrad)"
         />
-        {/* Ruled lines on paper */}
-        {Array.from({ length: 10 }).map((_, i) => (
+        {Array.from({ length: 9 }).map((_, i) => (
           <line
             key={i}
-            x1="36"
-            y1={paperY + 22 + i * 17}
-            x2={W - 36}
-            y2={paperY + 22 + i * 17}
+            x1="38"
+            y1={paperY + 28 + i * 18}
+            x2={W - 38}
+            y2={paperY + 28 + i * 18}
             stroke="hsl(220 30% 82%)"
-            strokeWidth="0.8"
-            opacity="0.6"
+            strokeWidth="0.9"
+            opacity="0.65"
           />
         ))}
+        </motion.g>
       </g>
 
-      {/* ── Bottom front flap (V shape) ── */}
-      <polygon
-        points={`0,${H * 0.35} ${W / 2},${H * 0.68} ${W},${H * 0.35} ${W},${H} 0,${H}`}
-        fill="url(#bottomGrad)"
-        clipPath="url(#envelopeClip)"
-      />
-      {/* Subtle highlight on bottom flap edge */}
-      <line
-        x1="0" y1={H * 0.35}
-        x2={W / 2} y2={H * 0.68}
-        stroke="rgba(255,255,255,0.18)"
-        strokeWidth="1.5"
-      />
-      <line
-        x1={W / 2} y1={H * 0.68}
-        x2={W} y2={H * 0.35}
-        stroke="rgba(255,255,255,0.18)"
-        strokeWidth="1.5"
-      />
+      <g clipPath="url(#envelopeClip)">
+        <polygon
+          points={`0,0 ${W / 2},${H * 0.62} ${W},0 ${W},${H} 0,${H}`}
+          fill="url(#frontPocketGrad)"
+        />
+        <polyline
+          points={`0,0 ${W / 2},${H * 0.62} ${W},0`}
+          fill="none"
+          stroke="rgba(255,255,255,0.28)"
+          strokeWidth="1.5"
+        />
+        <polyline
+          points={`0,1 ${W / 2},${H * 0.62 + 1} ${W},1`}
+          fill="none"
+          stroke="rgba(0,0,0,0.08)"
+          strokeWidth="2"
+        />
+      </g>
 
-      {/* ── Wax seal ── */}
-      {showSeal && (
+      {!open && (
         <g>
           <circle
             cx={W / 2}
-            cy={H * 0.595}
+            cy={H * 0.58}
             r="20"
-            fill="hsl(0 68% 48%)"
+            fill="hsl(354 75% 46%)"
           />
           <circle
             cx={W / 2}
-            cy={H * 0.595}
+            cy={H * 0.58}
             r="20"
             fill="url(#sealHighlight)"
           />
-          <defs>
-            <radialGradient id="sealHighlight" cx="35%" cy="30%">
-              <stop offset="0%" stopColor="rgba(255,255,255,0.28)" />
-              <stop offset="100%" stopColor="transparent" />
-            </radialGradient>
-          </defs>
-          {/* Heart path */}
+          <circle
+            cx={W / 2}
+            cy={H * 0.58}
+            r="16"
+            fill="none"
+            stroke="rgba(255,255,255,0.2)"
+            strokeWidth="1.2"
+          />
           <text
             x={W / 2}
-            y={H * 0.595 + 8}
+            y={H * 0.58 + 6.5}
             textAnchor="middle"
-            fontSize="18"
-            style={{ userSelect: 'none' }}
+            fontSize="16"
+            style={{
+              userSelect: 'none',
+            }}
           >
             ❤️
           </text>
         </g>
       )}
-
-      {/* ── Top flap (rendered last so it overlaps paper when closed) ── */}
-      {/* This element is handled by the animated div below */}
     </svg>
   )
 }
 
-// ─── Main Component ───────────────────────────────────────────────────────────
-
 export default function EnergyBubble() {
   const [particles, setParticles] = useState<Particle[]>([])
-  const [showEnvelope, setShowEnvelope] = useState(false)
-  const [stage, setStage] = useState<'closed' | 'opening' | 'open' | 'reading'>('closed')
+  const [stage, setStage] = useState<Stage | null>(null)
+  const [fromBook, setFromBook] = useState({ x: 0, y: 0 })
   const [currentLetter, setCurrentLetter] = useState(LETTERS[0])
-  const [hovered, setHovered] = useState(false)
-  const [typedText, setTypedText] = useState('')
   const counterRef = useRef(0)
 
-  const flapOpen = stage === 'open' || stage === 'reading'
-  const paperY = stage === 'open' || stage === 'reading' ? -80 : 28
-  const showSeal = stage === 'closed' || stage === 'opening'
-  const letterRevealed = stage === 'reading'
+  const reduced = useReducedMotion()
+  const typed = useTypewriter(stage === 'reading' ? currentLetter : '', { speed: 38, delay: 200 })
 
-  // Typing effect
   useEffect(() => {
-    if (!letterRevealed) {
-      setTypedText('')
-      return
-    }
-    let idx = 0
-    setTypedText('')
-    const interval = setInterval(() => {
-      if (idx < currentLetter.length) {
-        setTypedText(currentLetter.slice(0, idx + 1))
-        idx++
-      } else {
-        clearInterval(interval)
-      }
-    }, 38)
-    return () => clearInterval(interval)
-  }, [letterRevealed, currentLetter])
+    const next = stage && NEXT_BEAT[stage]
+    if (!next) return
+    const timer = setTimeout(() => setStage(next.stage), next.afterMs)
+    return () => clearTimeout(timer)
+  }, [stage])
 
   const triggerParticles = useCallback((clientX: number, clientY: number) => {
     const count = 12
@@ -253,28 +243,15 @@ export default function EnergyBubble() {
     triggerParticles(e.clientX, e.clientY)
     const idx = Math.floor(Math.random() * LETTERS.length)
     setCurrentLetter(LETTERS[idx])
-    setStage('closed')
-    setTypedText('')
-    setTimeout(() => setShowEnvelope(true), 200)
+    const book = bookPoint(window.innerWidth, window.innerHeight)
+    setFromBook({ x: book.x - window.innerWidth / 2, y: book.y - window.innerHeight / 2 })
+    setStage(reduced ? 'reading' : 'rising')
   }
 
-  const handleEnvelopeClick = () => {
-    if (stage === 'closed') {
-      setStage('opening')
-      setTimeout(() => setStage('open'), 300)
-    } else if (stage === 'open') {
-      setStage('reading')
-    }
-  }
-
-  const closeModal = () => {
-    setShowEnvelope(false)
-    setStage('closed')
-  }
+  const closeLetter = () => setStage(null)
 
   return (
     <>
-      {/* Particles */}
       <div className="fixed inset-0 pointer-events-none" style={{ zIndex: 9998 }}>
         <AnimatePresence>
           {particles.map((p) => (
@@ -293,109 +270,42 @@ export default function EnergyBubble() {
         </AnimatePresence>
       </div>
 
-      {/* Button */}
-      <div className="relative flex items-center justify-end">
-        <AnimatePresence>
-          {hovered && (
-            <motion.span
-              initial={{ opacity: 0, x: 8 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 8 }}
-              transition={{ duration: 0.18 }}
-              className="absolute right-12 whitespace-nowrap text-xs tracking-wide pointer-events-none select-none"
-              style={{ fontFamily: 'var(--font-body)', color: 'hsl(332 80% 88%)' }}
-            >
-              Sạc pin nhé!
-            </motion.span>
-          )}
-        </AnimatePresence>
-        <motion.button
-          onClick={handleClick}
-          onHoverStart={() => setHovered(true)}
-          onHoverEnd={() => setHovered(false)}
-          whileHover={{ scale: 1.12 }}
-          whileTap={{ scale: 0.94 }}
-          className="w-10 h-10 flex items-center justify-center rounded-full text-lg cursor-pointer select-none"
-          style={{ background: 'rgba(255,255,255,0.08)', backdropFilter: 'blur(12px)' }}
-          animate={{
-            boxShadow: [
-              '0 0 16px hsl(332 80% 55% / 0.15)',
-              '0 0 28px hsl(332 80% 55% / 0.35)',
-              '0 0 16px hsl(332 80% 55% / 0.15)',
-            ],
-          }}
-          transition={{ repeat: Infinity, duration: 2.5, ease: 'easeInOut' }}
-        >
-          ✨
-        </motion.button>
-      </div>
+      <CornerButton icon={Sparkles} label="Sạc pin nhé!" onClick={handleClick} />
 
-      {/* Modal overlay */}
       <AnimatePresence>
-        {showEnvelope && (
+        {stage && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={{ opacity: 0, transition: { delay: 0.25, duration: 0.3 } }}
             transition={{ duration: 0.4 }}
-            className="fixed inset-0 flex items-center justify-center"
+            className="fixed inset-0 grid place-items-center"
             style={{
               zIndex: 10000,
-              background: 'radial-gradient(ellipse at 50% 40%, rgba(70,30,55,0.88) 0%, rgba(20,10,28,0.96) 100%)',
-              backdropFilter: 'blur(20px)',
+              background: 'radial-gradient(ellipse at 50% 45%, rgba(255,232,238,0.62) 0%, rgba(255,205,222,0.4) 100%)',
+              backdropFilter: 'blur(7px)',
+              WebkitBackdropFilter: 'blur(7px)',
             }}
-            onClick={closeModal}
+            onClick={closeLetter}
           >
-            {/* Ambient floating dust */}
-            <div className="absolute inset-0 pointer-events-none overflow-hidden">
-              {Array.from({ length: 18 }).map((_, i) => (
-                <motion.div
-                  key={i}
-                  className="absolute rounded-full"
-                  style={{
-                    width: 1 + Math.random() * 2.5,
-                    height: 1 + Math.random() * 2.5,
-                    background: `hsla(${330 + Math.random() * 30}, 70%, 82%, ${0.25 + Math.random() * 0.3})`,
-                    left: `${Math.random() * 100}%`,
-                    top: `${Math.random() * 100}%`,
-                  }}
-                  animate={{ y: [0, -24, 0], opacity: [0.25, 0.55, 0.25] }}
-                  transition={{
-                    duration: 4 + Math.random() * 3,
-                    repeat: Infinity,
-                    delay: Math.random() * 3,
-                    ease: 'easeInOut',
-                  }}
-                />
-              ))}
-            </div>
-
-            {/* ── ENVELOPE STAGE ── */}
-            <AnimatePresence mode="wait">
-              {!letterRevealed ? (
+            <AnimatePresence propagate>
+              {stage !== 'reading' ? (
                 <motion.div
                   key="envelope-stage"
-                  initial={{ scale: 0.72, opacity: 0, y: 24 }}
-                  animate={{ scale: 1, opacity: 1, y: 0 }}
-                  exit={{ scale: 0.88, opacity: 0, y: -30, transition: { duration: 0.35, ease: 'easeIn' } }}
-                  transition={{ type: 'spring', stiffness: 140, damping: 20, mass: 0.9 }}
-                  className="relative flex flex-col items-center"
+                  initial={{ ...fromBook, scale: 0.1, opacity: 0 }}
+                  animate={{ x: 0, y: 0, scale: 1, opacity: 1 }}
+                  exit={{ y: 70, opacity: 0, transition: { duration: 0.3, ease: 'easeIn' } }}
+                  transition={{ duration: 0.7, ease: [0.2, 0.7, 0.2, 1], opacity: { duration: 0.2 } }}
+                  className="relative [grid-area:1/1]"
                   style={{ perspective: 1000 }}
                   onClick={(e) => {
                     e.stopPropagation()
-                    handleEnvelopeClick()
+                    setStage('reading')
                   }}
                 >
-                  {/* Flap — rendered as an absolutely-positioned overlay on top of the SVG */}
-                  <div className="relative cursor-pointer select-none" style={{ width: 320, height: 220 }}>
-                    {/* Base envelope + paper + bottom flap */}
-                    <EnvelopeSVG
-                      flapOpen={flapOpen}
-                      paperY={paperY}
-                      showSeal={showSeal}
-                    />
+                  <div className="relative isolate cursor-pointer select-none" style={{ width: 320, height: 220 }}>
+                    <EnvelopeSVG open={stage === 'open'} />
 
-                    {/* Top flap — 3D flip via CSS transform */}
                     <motion.div
                       className="absolute left-0 top-0 overflow-hidden pointer-events-none"
                       style={{
@@ -403,17 +313,11 @@ export default function EnergyBubble() {
                         height: 220 * 0.52,
                         transformOrigin: 'top center',
                         transformStyle: 'preserve-3d',
-                        zIndex: 10,
                       }}
-                      animate={{ rotateX: flapOpen ? -175 : 0 }}
-                      transition={{
-                        type: 'spring',
-                        stiffness: 45,
-                        damping: 14,
-                        mass: 1.1,
-                      }}
+                      initial={{ zIndex: 10 }}
+                      animate={stage === 'open' ? { rotateX: -175, zIndex: -1 } : { rotateX: 0, zIndex: 10 }}
+                      transition={{ duration: 0.35, ease: 'easeInOut', zIndex: { delay: 0.17, duration: 0 } }}
                     >
-                      {/* Front face (pink) */}
                       <svg
                         viewBox="0 0 320 114"
                         width={320}
@@ -435,15 +339,12 @@ export default function EnergyBubble() {
                           fill="url(#flapFront)"
                           clipPath="url(#flapClip)"
                         />
-                        {/* Top corners rounded */}
                         <rect x="0" y="0" width="12" height="12" rx="12" fill="url(#flapFront)" />
                         <rect x="308" y="0" width="12" height="12" rx="12" fill="url(#flapFront)" />
-                        {/* Edge highlight */}
                         <line x1="0" y1="1" x2="160" y2="114" stroke="rgba(255,255,255,0.22)" strokeWidth="1.5" />
                         <line x1="320" y1="1" x2="160" y2="114" stroke="rgba(255,255,255,0.22)" strokeWidth="1.5" />
                       </svg>
 
-                      {/* Back face (cream, shown when flap is open) */}
                       <svg
                         viewBox="0 0 320 114"
                         width={320}
@@ -464,43 +365,35 @@ export default function EnergyBubble() {
                       </svg>
                     </motion.div>
                   </div>
-
-                  {/* Instruction hint */}
-                  <motion.p
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 0.65, y: 0 }}
-                    transition={{ delay: 0.5 }}
-                    className="mt-8 text-xs tracking-widest uppercase text-center"
-                    style={{ fontFamily: 'var(--font-body)', color: 'hsl(330 60% 85%)' }}
-                  >
-                    {flapOpen ? 'chạm lần nữa để đọc thư' : 'chạm phong thư để mở'}
-                  </motion.p>
                 </motion.div>
               ) : (
-                /* ── LETTER CARD ── */
                 <motion.div
                   key="letter-card"
-                  initial={{ opacity: 0, scale: 0.75, y: 40, rotateX: 8 }}
-                  animate={{ opacity: 1, scale: 1, y: 0, rotateX: 0 }}
-                  exit={{ opacity: 0, scale: 0.85, y: 20 }}
-                  transition={{ type: 'spring', stiffness: 100, damping: 18, mass: 0.95, delay: 0.05 }}
-                  className="relative flex flex-col items-center"
+                  initial={{ opacity: 0, scale: 0.6, y: -70 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{
+                    ...fromBook,
+                    opacity: 0,
+                    scale: 0.1,
+                    transition: { duration: 0.45, ease: [0.5, 0, 0.5, 1], opacity: { delay: 0.3, duration: 0.15 } },
+                  }}
+                  transition={{ duration: 0.45, ease: [0.2, 0.7, 0.2, 1], opacity: { duration: 0.2 } }}
+                  className="relative flex flex-col items-center [grid-area:1/1]"
                   onClick={(e) => {
                     e.stopPropagation()
-                    closeModal()
+                    closeLetter()
                   }}
                 >
                   <motion.div
                     className="relative flex flex-col items-center px-10 py-11 rounded-2xl overflow-hidden cursor-pointer"
                     style={{
-                      width: 'clamp(300px, 86vw, 460px)',
+                      width: 'min(88vw, 460px)',
                       background: 'linear-gradient(170deg, hsl(46 55% 97%) 0%, hsl(40 50% 94%) 50%, hsl(38 46% 91%) 100%)',
-                      boxShadow: '0 0 0 1px rgba(255,220,200,0.25), 0 28px 72px rgba(0,0,0,0.38), 0 8px 32px rgba(180,90,120,0.18)',
+                      boxShadow: '0 0 60px rgba(254,233,188,0.75)',
                     }}
                     whileHover={{ scale: 1.015 }}
                     transition={{ duration: 0.25 }}
                   >
-                    {/* Ruled lines background */}
                     <div className="absolute inset-0 pointer-events-none">
                       {Array.from({ length: 12 }).map((_, i) => (
                         <div
@@ -515,7 +408,6 @@ export default function EnergyBubble() {
                       ))}
                     </div>
 
-                    {/* Corner decorations */}
                     {[
                       'top-4 left-4 border-t border-l rounded-tl-md',
                       'top-4 right-4 border-t border-r rounded-tr-md',
@@ -529,7 +421,6 @@ export default function EnergyBubble() {
                       />
                     ))}
 
-                    {/* Heart */}
                     <motion.span
                       initial={{ scale: 0, rotate: -15 }}
                       animate={{ scale: 1, rotate: 0 }}
@@ -540,7 +431,6 @@ export default function EnergyBubble() {
                       💌
                     </motion.span>
 
-                    {/* Text */}
                     <p
                       className="text-center leading-relaxed relative z-10"
                       style={{
@@ -551,19 +441,19 @@ export default function EnergyBubble() {
                         minHeight: '3em',
                       }}
                     >
-                      {typedText}
+                      {typed.shown}
                       <motion.span
                         animate={{ opacity: [1, 0] }}
                         transition={{ duration: 0.48, repeat: Infinity }}
-                        className="inline-block w-0.5 h-5 ml-1 align-middle"
+                        className="w-0.5 h-5 ml-1 -mr-1.5 align-middle"
                         style={{
                           background: 'hsl(340 50% 52%)',
-                          display: typedText.length >= currentLetter.length ? 'none' : 'inline-block',
+                          display: typed.done ? 'none' : 'inline-block',
                         }}
                       />
+                      <span className="opacity-0">{currentLetter.slice(typed.shown.length)}</span>
                     </p>
 
-                    {/* Signature line */}
                     <motion.div
                       initial={{ scaleX: 0 }}
                       animate={{ scaleX: 1 }}
@@ -575,10 +465,10 @@ export default function EnergyBubble() {
 
                   <motion.p
                     initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 0.58, y: 0 }}
+                    animate={{ opacity: 0.85, y: 0 }}
                     transition={{ delay: 0.75 }}
                     className="mt-5 text-xs tracking-widest uppercase"
-                    style={{ fontFamily: 'var(--font-body)', color: 'hsl(332 60% 84%)' }}
+                    style={{ fontFamily: 'var(--font-body)', color: 'hsl(325 45% 26%)' }}
                   >
                     chạm để đóng
                   </motion.p>

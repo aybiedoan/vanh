@@ -3,8 +3,10 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { motion, AnimatePresence, useDragControls } from 'framer-motion'
 import { Plus, Trash2, Music2, Play, Pause, SkipForward, SkipBack, Repeat, Repeat1, Shuffle, Volume2, Volume1, VolumeX, ChevronDown, ChevronUp } from 'lucide-react'
+import { registerPlaylist } from '@/lib/audio/background'
+import * as queueRules from '@/lib/playlist/queue'
+import { EMPTY_QUEUE, type Queue, type Track } from '@/lib/playlist/queue'
 
-// Add styles for range input
 const styleSheet = `
   input[type='range']::-webkit-slider-thumb {
     -webkit-appearance: none;
@@ -66,10 +68,6 @@ declare global {
   }
 }
 
-type Track = { id: string; title: string; url: string }
-type LoopMode = 'all' | 'one' | 'shuffle'
-
-// Default playlist for first-time users
 const DEFAULT_TRACKS = [
   {
     id: '6L7AB6w2dgI',
@@ -78,7 +76,6 @@ const DEFAULT_TRACKS = [
   },
 ]
 
-// Cookie helpers
 function getCookie(name: string): string | null {
   if (typeof document === 'undefined') return null
   try {
@@ -140,7 +137,6 @@ function formatTime(sec: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`
 }
 
-// Beat animation bars (4 bars, staggered)
 function BeatBars() {
   const heights = [0.6, 1, 0.75, 0.9]
   const delays = [0, 0.15, 0.08, 0.22]
@@ -160,7 +156,7 @@ function BeatBars() {
           }}
           transition={{
             repeat: Infinity,
-            duration: 0.9,
+            duration: 2.4,
             delay: delays[i],
             ease: 'easeInOut',
           }}
@@ -176,29 +172,26 @@ export default function PlaylistWidget({
 }: { 
   containerRef?: React.RefObject<HTMLDivElement | null> 
 }) {
-  const [tracks, setTracks] = useState<Track[]>([])
+  const [queue, setQueue] = useState<Queue>(EMPTY_QUEUE)
+  const { tracks, index: currentIdx, loopMode } = queue
+  const currentTrack = queueRules.currentTrack(queue)
   const [inputVal, setInputVal] = useState('')
-  const [currentIdx, setCurrentIdx] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
-  const [loopMode, setLoopMode] = useState<LoopMode>('all')
   const [volume, setVolume] = useState(70)
   const [showVolumeControl, setShowVolumeControl] = useState(false)
   const [playerReady, setPlayerReady] = useState(false)
-  const [isCollapsed, setIsCollapsed] = useState(false)
+  const [isCollapsed, setIsCollapsed] = useState(() => window.innerWidth < 640)
   const dragControls = useDragControls()
   const playerRef = useRef<ReturnType<typeof window.YT.Player> | null>(null)
-  const wasPlayingRef = useRef(false)
-  const initialAutoBlockedRef = useRef(true)
   const playerContainerRef = useRef<HTMLDivElement>(null)
   const ytApiLoaded = useRef(false)
   const progressInterval = useRef<ReturnType<typeof setInterval> | null>(null)
   // Always-current ref for handleTrackEnd to avoid stale closure inside YT callback
   const handleTrackEndRef = useRef<() => void>(() => {})
 
-  // Sync play state & time via polling
   const startProgressPoll = useCallback(() => {
     if (progressInterval.current) clearInterval(progressInterval.current)
     progressInterval.current = setInterval(() => {
@@ -221,80 +214,51 @@ export default function PlaylistWidget({
 
   useEffect(() => () => stopProgressPoll(), [stopProgressPoll])
 
-  // Load from cookies on mount, or initialize with default playlist
+  useEffect(
+    () =>
+      registerPlaylist({
+        pause: () => {
+          const player = playerRef.current
+          if (typeof player?.getPlayerState !== 'function') return false
+          if (player.getPlayerState() !== window.YT.PlayerState.PLAYING) return false
+          player.pauseVideo()
+          return true
+        },
+        resume: () => playerRef.current?.playVideo(),
+      }),
+    []
+  )
+
   useEffect(() => {
-    // Handlers to pause/resume when confession audio needs priority
-    const onConfessionPlay = () => {
-      try {
-        if (playerRef.current && typeof playerRef.current.getPlayerState === 'function') {
-          const state = playerRef.current.getPlayerState()
-          // 1 = PLAYING
-          if (state === window.YT.PlayerState.PLAYING) {
-            wasPlayingRef.current = true
-            try { playerRef.current.pauseVideo() } catch {}
-          } else {
-            wasPlayingRef.current = false
-          }
-        }
-      } catch (e) {}
+    let cancelled = false
+    const loadTracks = (loaded: Track[]) => {
+      if (!cancelled) setQueue((q) => ({ ...q, tracks: loaded }))
     }
-
-    const onConfessionStop = () => {
-      try {
-        if (playerRef.current && wasPlayingRef.current) {
-          try { playerRef.current.playVideo() } catch {}
-        }
-        wasPlayingRef.current = false
-      } catch (e) {}
+    const initDefault = async () => {
+      const titles = await Promise.all(DEFAULT_TRACKS.map((t) => fetchTitle(t.id)))
+      loadTracks(DEFAULT_TRACKS.map((t, i) => ({ ...t, title: titles[i] })))
     }
-
-    window.addEventListener('confession:play', onConfessionPlay)
-    window.addEventListener('confession:stop', onConfessionStop)
 
     try {
-      const saved = getCookie('lofi-playlist')
-      if (saved) {
-        const parsed = JSON.parse(saved)
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setTracks(parsed)
-          // Auto-play first track
-          setTimeout(() => setCurrentIdx(0), 100)
-          return
-        }
-      }
-      // First time: initialize with default playlist
-      const initDefault = async () => {
-        const defaultTracks: Track[] = []
-        for (const track of DEFAULT_TRACKS) {
-          const title = await fetchTitle(track.id)
-          defaultTracks.push({ ...track, title })
-        }
-        setTracks(defaultTracks)
-        setCookie('lofi-playlist', JSON.stringify(defaultTracks))
-        // Auto-play first track
-        setTimeout(() => setCurrentIdx(0), 100)
-      }
-      initDefault()
+      const saved = JSON.parse(getCookie('lofi-playlist') ?? '[]')
+      if (Array.isArray(saved) && saved.length > 0) loadTracks(saved)
+      else initDefault()
     } catch (e) {
       console.warn('Failed to load playlist from cookie:', e)
+      initDefault()
     }
-      return () => {
-        window.removeEventListener('confession:play', onConfessionPlay)
-        window.removeEventListener('confession:stop', onConfessionStop)
-      }
-    }, [])
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
-  // Save to cookies whenever tracks change
   useEffect(() => {
     if (tracks.length > 0) {
       setCookie('lofi-playlist', JSON.stringify(tracks))
     }
   }, [tracks])
 
-  // Load YouTube API
-  // Thay thế đoạn useEffect Load YouTube API cũ trong PlaylistWidget bằng đoạn này:
 useEffect(() => {
-  // Hàm khởi tạo Player tách riêng để tái sử dụng
   const initYTPlayer = () => {
     if (!playerContainerRef.current || playerRef.current) return
 
@@ -315,19 +279,7 @@ useEffect(() => {
           enablejsapi: 1,
         },
         events: {
-          onReady: () => {
-            setPlayerReady(true)
-            try {
-              const saved = getCookie('lofi-playlist')
-              if (saved) {
-                const savedTracks = JSON.parse(saved) as Track[]
-                if (savedTracks.length > 0) {
-                  // Load first track but do NOT autoplay — user interaction will start playback
-                  playerRef.current?.loadVideoById(savedTracks[0].id)
-                }
-              }
-            } catch {}
-          },
+          onReady: () => setPlayerReady(true),
           onStateChange: (e) => {
             if (e.data === window.YT.PlayerState.PLAYING) {
               setIsPlaying(true)
@@ -352,7 +304,6 @@ useEffect(() => {
   if (window.YT && window.YT.Player) {
     initYTPlayer()
   } else {
-    // Nếu là lần đầu tiên load trang, gán vào callback chờ script gọi
     const existingCallback = window.onYouTubeIframeAPIReady
     window.onYouTubeIframeAPIReady = () => {
       if (existingCallback) existingCallback()
@@ -368,7 +319,6 @@ useEffect(() => {
     }
   }
 
-  // Cleanup function: Hủy player khi user bấm vào showroom để giải phóng DOM
   return () => {
     stopProgressPoll()
     if (playerRef.current && typeof playerRef.current.destroy === 'function') {
@@ -382,15 +332,9 @@ useEffect(() => {
   }
 }, [startProgressPoll, stopProgressPoll])
 
-  // Load & play track when idx changes
   useEffect(() => {
-    if (!playerRef.current || !playerReady || tracks.length === 0) return
-    // Prevent autoplay on initial mount — allow only user-initiated plays afterwards
-    if (initialAutoBlockedRef.current) {
-      initialAutoBlockedRef.current = false
-      return
-    }
-    const trackId = tracks[currentIdx % tracks.length].id
+    if (!playerRef.current || !playerReady || !currentTrack) return
+    const trackId = currentTrack.id
     try {
       const p: any = playerRef.current
       if (!p) throw new Error('playerRef missing')
@@ -400,7 +344,6 @@ useEffect(() => {
       } else if (typeof p.cueVideoById === 'function') {
         p.cueVideoById(trackId)
       } else {
-        // fallback: try to set iframe src if available
         try {
           const iframe = typeof p.getIframe === 'function' ? p.getIframe() : null
           if (iframe && 'src' in iframe) {
@@ -413,7 +356,6 @@ useEffect(() => {
         }
       }
 
-      // Wait a bit longer for video to load before playing (if playVideo exists)
       const timer = setTimeout(() => {
         try {
           if (p && typeof p.playVideo === 'function') {
@@ -429,45 +371,17 @@ useEffect(() => {
     } catch (e) {
       console.warn('Failed to load video:', e)
     }
-  }, [currentIdx, playerReady])
+  }, [currentTrack?.id, playerReady])
 
-  // Handle track end based on loop mode
-  const handleTrackEnd = useCallback(() => {
-    if (tracks.length === 0) return
-    if (loopMode === 'one') {
-      // Replay current track
-      try {
-        playerRef.current?.seekTo(0, true)
-        playerRef.current?.playVideo()
-      } catch {}
-    } else if (loopMode === 'shuffle') {
-      // Random track (excluding current if possible)
-      if (tracks.length === 1) {
-        playerRef.current?.seekTo(0, true)
-        playerRef.current?.playVideo()
-      } else {
-        let nextIdx = Math.floor(Math.random() * tracks.length)
-        while (nextIdx === currentIdx) {
-          nextIdx = Math.floor(Math.random() * tracks.length)
-        }
-        setCurrentIdx(nextIdx)
-      }
-    } else {
-      // Loop all (default)
-      setCurrentIdx((prev) => (prev + 1) % Math.max(tracks.length, 1))
-    }
-  }, [loopMode, tracks.length, currentIdx])
-
-  // Keep ref always pointing at the latest version so the stale YT closure always calls the right logic
-  handleTrackEndRef.current = handleTrackEnd
-
-  const cycleLoopMode = () => {
-    setLoopMode((prev) => {
-      if (prev === 'all') return 'one'
-      if (prev === 'one') return 'shuffle'
-      return 'all'
-    })
+  const moveTo = (target: Queue) => {
+    const sameVideo = queueRules.currentTrack(target)?.id === currentTrack?.id
+    setQueue(target)
+    if (!sameVideo || !currentTrack || !playerReady) return
+    playerRef.current?.seekTo(0, true)
+    playerRef.current?.playVideo()
   }
+
+  handleTrackEndRef.current = () => moveTo(queueRules.afterTrackEnds(queue))
 
   const togglePlay = () => {
     if (!playerRef.current || tracks.length === 0) return
@@ -478,42 +392,6 @@ useEffect(() => {
         playerRef.current.playVideo()
       }
     } catch {}
-  }
-
-  const skipNext = () => {
-    if (tracks.length === 0) return
-    if (loopMode === 'shuffle') {
-      if (tracks.length === 1) {
-        playerRef.current?.seekTo(0, true)
-        playerRef.current?.playVideo()
-      } else {
-        let nextIdx = Math.floor(Math.random() * tracks.length)
-        while (nextIdx === currentIdx) {
-          nextIdx = Math.floor(Math.random() * tracks.length)
-        }
-        setCurrentIdx(nextIdx)
-      }
-    } else {
-      setCurrentIdx((prev) => (prev + 1) % tracks.length)
-    }
-  }
-
-  const skipPrev = () => {
-    if (tracks.length === 0) return
-    if (loopMode === 'shuffle') {
-      if (tracks.length === 1) {
-        playerRef.current?.seekTo(0, true)
-        playerRef.current?.playVideo()
-      } else {
-        let nextIdx = Math.floor(Math.random() * tracks.length)
-        while (nextIdx === currentIdx) {
-          nextIdx = Math.floor(Math.random() * tracks.length)
-        }
-        setCurrentIdx(nextIdx)
-      }
-    } else {
-      setCurrentIdx((prev) => (prev - 1 + tracks.length) % tracks.length)
-    }
   }
 
   const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -533,35 +411,18 @@ useEffect(() => {
     setIsLoading(true)
     const title = await fetchTitle(id)
     const newTrack: Track = { id, title, url: inputVal.trim() }
-    const wasEmpty = tracks.length === 0
-    setTracks((prev) => {
-      const next = [...prev, newTrack]
-      // If playlist was empty, auto-play will be triggered by useEffect on currentIdx change
-      if (wasEmpty) {
-        // Trigger load by setting currentIdx to 0
-        setTimeout(() => {
-          setCurrentIdx(0)
-        }, 100)
-      }
-      return next
-    })
+    setQueue((q) => queueRules.add(q, newTrack))
     setInputVal('')
     setIsLoading(false)
   }
 
-  const removeTrack = (idx: number) => {
-    setTracks((prev) => {
-      const next = prev.filter((_, i) => i !== idx)
-      if (currentIdx >= next.length && next.length > 0) setCurrentIdx(next.length - 1)
-      return next
-    })
-  }
+  const removeTrack = (idx: number) => setQueue(queueRules.remove(queue, idx))
 
   const playTrack = (idx: number) => {
     if (idx === currentIdx) {
       togglePlay()
     } else {
-      setCurrentIdx(idx)
+      moveTo(queueRules.select(queue, idx))
     }
   }
 
@@ -574,7 +435,6 @@ useEffect(() => {
     }
   }
 
-  // Close volume control on outside click
   useEffect(() => {
     const handleClickOutside = () => {
       setShowVolumeControl(false)
@@ -586,7 +446,6 @@ useEffect(() => {
   }, [showVolumeControl])
 
   const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0
-  const currentTrack = tracks[currentIdx % Math.max(tracks.length, 1)]
 
   return (
     <motion.div
@@ -595,29 +454,27 @@ useEffect(() => {
       dragControls={dragControls}
       dragListener={false}
       dragMomentum={false}
-      dragConstraints={containerRef} // Giới hạn vùng kéo nằm gọn trong containerRef nhận từ Dashboard
-      dragElastic={0}                 // Bằng 0 để khóa cứng ngay khi chạm viền, không cho nẩy/trượt lố ra ngoài
+      dragConstraints={containerRef}
+      dragElastic={0}
       className="w-full max-w-[288px] sm:w-72 rounded-2xl p-3 sm:p-4 flex flex-col gap-3"
       style={{ 
-        background: 'rgba(255, 220, 235, 0.02)', // Pha tí ánh hồng vào kính ngầm
+        background: 'rgba(255, 220, 235, 0.02)',
         backdropFilter: 'blur(4px)',
         WebkitBackdropFilter: 'blur(4px)',
-        border: '1px solid rgba(255, 200, 220, 0.06)', // Viền hồng siêu mảnh
+        border: '1px solid rgba(255, 200, 220, 0.06)',
         touchAction: 'none'
       }}
     >
-      {/* Hidden YT player */}
       <div style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0, pointerEvents: 'none' }}>
         <div ref={playerContainerRef} />
       </div>
 
-      {/* Header Bar */}
       <div 
         onPointerDown={(e) => dragControls.start(e)} 
         className="flex items-center justify-between w-full cursor-move select-none"
       >
         <div className="flex items-center gap-2 truncate flex-1 mr-2">
-          {isPlaying ? <BeatBars /> : <Music2 size={14} style={{ color: 'hsl(330 100% 92%)' }} />}
+          {isPlaying ? <BeatBars /> : <Music2 size={14} style={{ color: 'hsl(330 100% 92%)', flexShrink: 0 }} />}
           <span
             className="text-xs font-semibold tracking-widest uppercase truncate"
             style={{ fontFamily: 'var(--font-body)', color: 'hsl(330 100% 92%)' }}
@@ -630,17 +487,17 @@ useEffect(() => {
           {isCollapsed && tracks.length > 0 && (
             <button
               onClick={(e) => { e.stopPropagation(); togglePlay(); }}
-              className="w-6 h-6 rounded-full flex items-center justify-center bg-white/10 hover:bg-white/20 text-[#ffe3f1] transition-colors"
+              className="tap-area w-8 h-8 rounded-full flex items-center justify-center bg-white/10 hover:bg-white/20 text-[#ffe3f1] transition-colors"
             >
-              {isPlaying ? <Pause size={10} /> : <Play size={10} className="ml-0.5" />}
+              {isPlaying ? <Pause size={14} /> : <Play size={14} className="ml-0.5" />}
             </button>
           )}
           <button
             onClick={() => setIsCollapsed(!isCollapsed)}
-            className="w-6 h-6 rounded-full flex items-center justify-center hover:bg-white/5"
+            className="tap-area w-8 h-8 rounded-full flex items-center justify-center hover:bg-white/5"
             style={{ color: 'hsl(330 100% 92%)' }}
           >
-            {isCollapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            {isCollapsed ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
           </button>
         </div>
       </div>
@@ -654,78 +511,72 @@ useEffect(() => {
             transition={{ duration: 0.25, ease: 'easeInOut' }}
             className="flex flex-col gap-3 overflow-hidden"
           >
-            {/* Now playing + controls */}
             {tracks.length > 0 && (
               <div className="flex flex-col gap-2 pt-1">
                 <p className="text-sm truncate text-center font-semibold text-[#ffe3f1]" style={{ fontFamily: 'var(--font-body)' }}>
                   {currentTrack?.title ?? ''}
                 </p>
 
-                {/* Progress bar */}
                 <div className="relative h-1 rounded-full cursor-pointer overflow-hidden bg-white/5" onClick={handleSeek}>
                   <motion.div
                     className="absolute left-0 top-0 h-full rounded-full"
                     style={{
                       width: `${progressPercent}%`,
-                      background: 'hsl(330 100% 90%)', // Thanh chạy hồng phấn phát sáng mờ
+                      background: 'hsl(330 100% 90%)',
                       boxShadow: '0 0 6px rgba(255, 180, 210, 0.5)',
                     }}
                     transition={{ ease: 'linear', duration: 0.5 }}
                   />
                 </div>
 
-                {/* Time */}
-                <div className="flex justify-between text-[10px] -mt-1 font-medium text-[#ffe3f1]/70" style={{ fontFamily: 'var(--font-body)' }}>
+                <div className="flex justify-between text-[10px] -mt-1 font-medium text-[#ffe3f1]/90" style={{ fontFamily: 'var(--font-body)' }}>
                   <span>{formatTime(currentTime)}</span>
                   <span>{formatTime(duration)}</span>
                 </div>
 
-                {/* Playback controls */}
-                <div className="flex items-center justify-center gap-4">
+                <div className="flex items-center justify-center gap-2">
                   <button
-                    onClick={cycleLoopMode}
-                    className="transition-all hover:scale-110"
-                    style={{ color: loopMode === 'all' ? 'rgba(255,225,235,0.3)' : 'hsl(330 100% 92%)' }}
+                    onClick={() => setQueue(queueRules.cycleLoopMode(queue))}
+                    className="tap-area w-8 h-8 flex items-center justify-center transition-all hover:scale-110"
+                    style={{ color: loopMode === 'all' ? 'rgba(255,225,235,0.7)' : 'hsl(330 100% 92%)' }}
                   >
-                    {loopMode === 'one' ? <Repeat1 size={14} /> : loopMode === 'shuffle' ? <Shuffle size={14} /> : <Repeat size={14} />}
+                    {loopMode === 'one' ? <Repeat1 size={16} /> : loopMode === 'shuffle' ? <Shuffle size={16} /> : <Repeat size={16} />}
                   </button>
 
-                  <button onClick={skipPrev} className="hover:scale-110 transition-all text-[#ffe3f1]/90 hover:text-white">
-                    <SkipBack size={14} />
+                  <button onClick={() => moveTo(queueRules.previous(queue))} className="tap-area w-8 h-8 flex items-center justify-center hover:scale-110 transition-all text-[#ffe3f1]/90 hover:text-white">
+                    <SkipBack size={18} />
                   </button>
                   
                   <motion.button
                     onClick={togglePlay}
                     whileHover={{ scale: 1.08 }}
                     whileTap={{ scale: 0.95 }}
-                    className="w-9 h-9 rounded-full flex items-center justify-center bg-white/5 text-[#ffe3f1] hover:bg-white/15"
+                    className="tap-area w-10 h-10 rounded-full flex items-center justify-center bg-white/5 text-[#ffe3f1] hover:bg-white/15"
                     style={{ border: '1px solid rgba(255, 200, 220, 0.1)' }}
                   >
                     {isPlaying ? <Pause size={14} /> : <Play size={14} className="ml-0.5" />}
                   </motion.button>
 
-                  <button onClick={skipNext} className="hover:scale-110 transition-all text-[#ffe3f1]/90 hover:text-white">
-                    <SkipForward size={14} />
+                  <button onClick={() => moveTo(queueRules.next(queue))} className="tap-area w-8 h-8 flex items-center justify-center hover:scale-110 transition-all text-[#ffe3f1]/90 hover:text-white">
+                    <SkipForward size={18} />
                   </button>
                   
-                  {/* Volume control */}
                   <div className="relative inline-flex" onClick={(e) => e.stopPropagation()}>
                     <button 
                       onClick={() => setShowVolumeControl(!showVolumeControl)} 
-                      className="hover:scale-110 transition-all hover:text-white text-[#ffe3f1]/90"
+                      className="tap-area w-8 h-8 flex items-center justify-center hover:scale-110 transition-all hover:text-white text-[#ffe3f1]/90"
                     >
-                      {volume === 0 ? <VolumeX size={14} /> : volume < 50 ? <Volume1 size={14} /> : <Volume2 size={14} />}
+                      {volume === 0 ? <VolumeX size={18} /> : volume < 50 ? <Volume1 size={18} /> : <Volume2 size={18} />}
                     </button>
                     
                     {showVolumeControl && (
                       <div 
                         className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-3 flex flex-col items-center gap-2 p-2 rounded-lg"
                         style={{ 
-                          // NHẠT HƠN: Hạ dung dịch màu xuống mức tối thiểu, đồng điệu tuyệt đối với lớp kính của Playlist
-                          background: 'rgba(255, 220, 235, 0.04)', 
+                          background: 'rgba(255, 220, 235, 0.04)',
                           backdropFilter: 'blur(6px)',
                           WebkitBackdropFilter: 'blur(6px)',
-                          border: '1px solid rgba(255, 200, 220, 0.08)', // Viền hồng phấn siêu mảnh
+                          border: '1px solid rgba(255, 200, 220, 0.08)',
                           boxShadow: '0 4px 20px rgba(0, 0, 0, 0.1)'
                         }}
                       >
@@ -738,7 +589,7 @@ useEffect(() => {
                           className="w-24 h-1 rounded-full cursor-pointer"
                           style={{ 
                             appearance: 'none', 
-                            background: 'rgba(255, 227, 241, 0.15)', // Làm nhạt thanh rãnh trượt bên trong
+                            background: 'rgba(255, 227, 241, 0.15)',
                             outline: 'none' 
                           }}
                         />
@@ -750,10 +601,9 @@ useEffect(() => {
               </div>
             )}
 
-            {/* Input */}
             <div className="flex items-center gap-2 border-b pb-2 bg-white/0" style={{ borderColor: 'rgba(255, 255, 255, 0.04)' }}>
               <input
-                className="flex-1 bg-transparent text-xs outline-none text-[#ffe3f1] placeholder:text-[#ffe3f1]/40"
+                className="flex-1 bg-transparent text-xs outline-none text-[#ffe3f1] placeholder:text-[#ffe3f1]/70"
                 style={{ fontFamily: 'var(--font-body)' }}
                 placeholder="Dán link YouTube vào đây..."
                 value={inputVal}
@@ -765,16 +615,15 @@ useEffect(() => {
                 disabled={isLoading}
                 whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.95 }}
-                className="w-7 h-7 rounded-full flex items-center justify-center bg-white/5 text-[#ffe3f1] hover:bg-white/15"
+                className="tap-area w-8 h-8 rounded-full flex items-center justify-center bg-white/5 text-[#ffe3f1] hover:bg-white/15"
               >
                 <Plus size={14} />
               </motion.button>
             </div>
 
-            {/* Track List */}
             <div className="flex flex-col gap-1 max-h-32 overflow-y-auto no-scrollbar">
               {tracks.length === 0 && (
-                <p className="text-xs text-center py-3 text-[#ffe3f1]/40">Chưa có bài nào...</p>
+                <p className="text-xs text-center py-3 text-[#ffe3f1]/70">Chưa có bài nào...</p>
               )}
               {tracks.map((track, idx) => (
                 <div
@@ -793,14 +642,10 @@ useEffect(() => {
                   <span className="flex-1 text-xs truncate text-[#ffe3f1]/80 group-hover:text-white">{track.title}</span>
                   <button
                     onClick={(e) => { e.stopPropagation(); removeTrack(idx); }}
-                    className="w-7 h-7 sm:w-6 sm:h-6 rounded-full flex items-center justify-center flex-shrink-0 transition-all duration-200
-                      /* TRÊN MOBILE: Nền đỏ rực, icon trắng tinh, có shadow phát sáng đỏ cực mạnh để không thể bị chìm */
+                    className="tap-area w-7 h-7 sm:w-6 sm:h-6 rounded-full flex items-center justify-center flex-shrink-0 transition-all duration-200
                       bg-transparent text-[#ffe3f1]/70 shadow-none
-                      /* ── CHẠM TRÊN MOBILE: Đổi sang nền đỏ kính mờ 20% khi ngón tay nhấn giữ ── */
                       active:bg-pink-400/15 active:text-white active:shadow-[0_0_12px_rgba(244,114,182,0.35)]
-                      /* TRÊN DESKTOP (sm): Trở lại trạng thái tinh tế - ẩn đi, chỉ hiện icon trắng mờ khi hover vào dòng bài hát */
                       sm:bg-transparent sm:text-[#ffe3f1]/70 sm:opacity-0 sm:group-hover:opacity-100 sm:shadow-none
-                      /* KHI DI CHUỘT TRỰC TIẾP VÀO NÚT (Desktop): Bật nền đỏ rực, chữ trắng, phóng to nhẹ */
                       hover:sm:bg-pink-400/15 hover:sm:text-white hover:sm:shadow-[0_0_12px_rgba(244,114,182,0.35)]
                       hover:scale-110 active:scale-95"
                   >
