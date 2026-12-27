@@ -72,3 +72,14 @@ Luồng sinh nhật và thư tỏ tình giữ nguyên. Nếu cảnh 2 và 3 ổn
 
 1. **Trời sao:** (A) hoàng hôn tím hồng, sáng hơn hiện nay *(tôi khuyên)*, hay (B) giữ đêm tím đậm và chỉ đổi cách chuyển cảnh. A hợp tông hơn, nhưng sao sẽ kém nổi.
 2. **Lá thư:** (A) một lần chạm rồi tự mở *(tôi khuyên)*, hay (B) giữ cảm giác tự tay mở từng bước.
+
+## Bầu trời sao sau khi vào phòng quà
+
+- **Mời gọi:** khi chưa xem tấm nào, ngôi sao gần quyển sách nhất sáng hơn hẳn.
+- **Mở ảnh:** một lần chạm. Ảnh tải xong mới bay ra từ ngôi sao; trong lúc chờ, ngôi sao sáng lên. Đóng thì ảnh thu về đúng ngôi sao của tấm đang xem.
+- **Nền khi xem ảnh:** sương hồng, vẫn thấy hoàng hôn và sao phía sau, không phủ mảng tím.
+- **Hành trình:** sao đã xem chuyển màu kem. Vuốt, bấm mũi tên hoặc phím ← → để sang ảnh kế.
+- **Chuột:** rê vào sao thì có ảnh xem trước. Sao đứng yên, không chạy theo con trỏ.
+- **Hình sao:** đốm sáng mềm, ánh trắng, kem, hồng, tím nhạt. Chỉ 6 sao sáng nhất có tia; sao khác mọc tia khi rê chuột tới hoặc khi đang tải ảnh.
+- **Bố cục:** vùng chạm 44 px, không đè nhau từ màn 320 px trở lên (`lib/star-layout.ts`).
+- **Trái tim:** xem đủ mọi tấm rồi đóng ảnh, các sao cùng bụi sao tụ thành khối trái tim 3D, xoay nhẹ và đập 8 nhịp rồi tan về trời. Chạm để kết thúc sớm. Sau đó có nút trái tim cạnh nút loa để xem lại. Vẽ bằng canvas 2D, không thêm thư viện. Giảm chuyển động thì trái tim hiện dần và đứng yên.
