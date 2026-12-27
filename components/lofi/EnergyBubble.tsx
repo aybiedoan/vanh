@@ -1,7 +1,9 @@
 'use client'
 
-import { useState, useRef, useCallback, useEffect } from 'react'
+import { useState, useRef, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { Sparkles } from 'lucide-react'
+import { useTypewriter } from '@/hooks/useTypewriter'
 
 const LETTERS = [
   'Cố lên nhé, anh tin em sẽ làm được mà.',
@@ -43,9 +45,7 @@ type Particle = {
 
 const EMOJIS = ['❤️', '✨', '🍬', '🔋', '🌸', '💫', '🎀']
 
-// ─── Envelope SVG Component ───────────────────────────────────────────────────
-
-function EnvelopeSVG({
+export function EnvelopeSVG({
   flapOpen,
   paperY,
   showSeal,
@@ -56,149 +56,145 @@ function EnvelopeSVG({
 }) {
   const W = 320
   const H = 220
-  const R = 12 // corner radius
+  const R = 12
 
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
       width={W}
       height={H}
-      style={{ display: 'block', filter: 'drop-shadow(0 20px 48px rgba(0,0,0,0.45))' }}
+      style={{
+        display: 'block',
+        filter: 'drop-shadow(0 20px 40px rgba(0,0,0,0.35))',
+      }}
       overflow="visible"
     >
       <defs>
-        {/* Body gradient */}
         <linearGradient id="bodyGrad" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="hsl(340 55% 74%)" />
           <stop offset="100%" stopColor="hsl(345 52% 67%)" />
         </linearGradient>
-        {/* Bottom flap gradient (slightly darker) */}
-        <linearGradient id="bottomGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="hsl(338 50% 68%)" />
-          <stop offset="100%" stopColor="hsl(342 52% 62%)" />
+
+        <linearGradient id="innerPocketGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="hsl(340 45% 62%)" />
+          <stop offset="100%" stopColor="hsl(345 48% 55%)" />
         </linearGradient>
-        {/* Paper gradient */}
+
+        <linearGradient id="frontPocketGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="hsl(338 52% 70%)" />
+          <stop offset="100%" stopColor="hsl(342 54% 63%)" />
+        </linearGradient>
+
         <linearGradient id="paperGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="hsl(46 55% 97%)" />
-          <stop offset="100%" stopColor="hsl(40 48% 92%)" />
+          <stop offset="0%" stopColor="hsl(46 60% 98%)" />
+          <stop offset="100%" stopColor="hsl(40 50% 93%)" />
         </linearGradient>
-        {/* Flap back gradient (cream) */}
-        <linearGradient id="flapBackGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="hsl(42 48% 94%)" />
-          <stop offset="100%" stopColor="hsl(38 44% 89%)" />
-        </linearGradient>
-        {/* Clip for envelope body */}
+
         <clipPath id="envelopeClip">
           <rect x="0" y="0" width={W} height={H} rx={R} />
         </clipPath>
-        {/* Clip for paper */}
-        <clipPath id="paperClip">
-          <rect x="20" y={paperY} width={W - 40} height={H - 10} rx="6" />
-        </clipPath>
+
+        <radialGradient id="sealHighlight" cx="35%" cy="30%">
+          <stop offset="0%" stopColor="rgba(255,255,255,0.4)" />
+          <stop offset="50%" stopColor="rgba(255,255,255,0.05)" />
+          <stop offset="100%" stopColor="rgba(0,0,0,0.25)" />
+        </radialGradient>
       </defs>
 
-      {/* ── Envelope body ── */}
       <rect x="0" y="0" width={W} height={H} rx={R} fill="url(#bodyGrad)" />
 
-      {/* ── Left inner side triangle (cream) ── */}
-      <polygon
-        points={`0,${H * 0.25} ${W / 2},${H * 0.65} 0,${H}`}
-        fill="hsl(44 50% 93%)"
-        opacity="0.85"
-      />
-      {/* ── Right inner side triangle (cream) ── */}
-      <polygon
-        points={`${W},${H * 0.25} ${W / 2},${H * 0.65} ${W},${H}`}
-        fill="hsl(44 50% 93%)"
-        opacity="0.85"
+      <rect
+        x="6"
+        y="6"
+        width={W - 12}
+        height={H - 12}
+        rx={R - 2}
+        fill="url(#innerPocketGrad)"
+        clipPath="url(#envelopeClip)"
       />
 
-      {/* ── Paper inside envelope ── */}
       <g clipPath="url(#envelopeClip)">
         <rect
           x="22"
           y={paperY}
           width={W - 44}
-          height={H - 8}
+          height={H - 10}
           rx="6"
           fill="url(#paperGrad)"
+          style={{ filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.15))' }}
         />
-        {/* Ruled lines on paper */}
-        {Array.from({ length: 10 }).map((_, i) => (
+        {Array.from({ length: 9 }).map((_, i) => (
           <line
             key={i}
-            x1="36"
-            y1={paperY + 22 + i * 17}
-            x2={W - 36}
-            y2={paperY + 22 + i * 17}
+            x1="38"
+            y1={paperY + 28 + i * 18}
+            x2={W - 38}
+            y2={paperY + 28 + i * 18}
             stroke="hsl(220 30% 82%)"
-            strokeWidth="0.8"
-            opacity="0.6"
+            strokeWidth="0.9"
+            opacity="0.65"
           />
         ))}
       </g>
 
-      {/* ── Bottom front flap (V shape) ── */}
-      <polygon
-        points={`0,${H * 0.35} ${W / 2},${H * 0.68} ${W},${H * 0.35} ${W},${H} 0,${H}`}
-        fill="url(#bottomGrad)"
-        clipPath="url(#envelopeClip)"
-      />
-      {/* Subtle highlight on bottom flap edge */}
-      <line
-        x1="0" y1={H * 0.35}
-        x2={W / 2} y2={H * 0.68}
-        stroke="rgba(255,255,255,0.18)"
-        strokeWidth="1.5"
-      />
-      <line
-        x1={W / 2} y1={H * 0.68}
-        x2={W} y2={H * 0.35}
-        stroke="rgba(255,255,255,0.18)"
-        strokeWidth="1.5"
-      />
+      <g clipPath="url(#envelopeClip)">
+        <polygon
+          points={`0,0 ${W / 2},${H * 0.62} ${W},0 ${W},${H} 0,${H}`}
+          fill="url(#frontPocketGrad)"
+        />
+        <polyline
+          points={`0,0 ${W / 2},${H * 0.62} ${W},0`}
+          fill="none"
+          stroke="rgba(255,255,255,0.28)"
+          strokeWidth="1.5"
+        />
+        <polyline
+          points={`0,1 ${W / 2},${H * 0.62 + 1} ${W},1`}
+          fill="none"
+          stroke="rgba(0,0,0,0.08)"
+          strokeWidth="2"
+        />
+      </g>
 
-      {/* ── Wax seal ── */}
       {showSeal && (
-        <g>
+        <g style={{ filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.25))' }}>
           <circle
             cx={W / 2}
-            cy={H * 0.595}
+            cy={H * 0.58}
             r="20"
-            fill="hsl(0 68% 48%)"
+            fill="hsl(354 75% 46%)"
           />
           <circle
             cx={W / 2}
-            cy={H * 0.595}
+            cy={H * 0.58}
             r="20"
             fill="url(#sealHighlight)"
           />
-          <defs>
-            <radialGradient id="sealHighlight" cx="35%" cy="30%">
-              <stop offset="0%" stopColor="rgba(255,255,255,0.28)" />
-              <stop offset="100%" stopColor="transparent" />
-            </radialGradient>
-          </defs>
-          {/* Heart path */}
+          <circle
+            cx={W / 2}
+            cy={H * 0.58}
+            r="16"
+            fill="none"
+            stroke="rgba(255,255,255,0.2)"
+            strokeWidth="1.2"
+          />
           <text
             x={W / 2}
-            y={H * 0.595 + 8}
+            y={H * 0.58 + 6.5}
             textAnchor="middle"
-            fontSize="18"
-            style={{ userSelect: 'none' }}
+            fontSize="16"
+            style={{
+              userSelect: 'none',
+              filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.3))',
+            }}
           >
             ❤️
           </text>
         </g>
       )}
-
-      {/* ── Top flap (rendered last so it overlaps paper when closed) ── */}
-      {/* This element is handled by the animated div below */}
     </svg>
   )
 }
-
-// ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function EnergyBubble() {
   const [particles, setParticles] = useState<Particle[]>([])
@@ -206,7 +202,6 @@ export default function EnergyBubble() {
   const [stage, setStage] = useState<'closed' | 'opening' | 'open' | 'reading'>('closed')
   const [currentLetter, setCurrentLetter] = useState(LETTERS[0])
   const [hovered, setHovered] = useState(false)
-  const [typedText, setTypedText] = useState('')
   const counterRef = useRef(0)
 
   const flapOpen = stage === 'open' || stage === 'reading'
@@ -214,24 +209,7 @@ export default function EnergyBubble() {
   const showSeal = stage === 'closed' || stage === 'opening'
   const letterRevealed = stage === 'reading'
 
-  // Typing effect
-  useEffect(() => {
-    if (!letterRevealed) {
-      setTypedText('')
-      return
-    }
-    let idx = 0
-    setTypedText('')
-    const interval = setInterval(() => {
-      if (idx < currentLetter.length) {
-        setTypedText(currentLetter.slice(0, idx + 1))
-        idx++
-      } else {
-        clearInterval(interval)
-      }
-    }, 38)
-    return () => clearInterval(interval)
-  }, [letterRevealed, currentLetter])
+  const typed = useTypewriter(letterRevealed ? currentLetter : '', { speed: 38 })
 
   const triggerParticles = useCallback((clientX: number, clientY: number) => {
     const count = 12
@@ -254,7 +232,6 @@ export default function EnergyBubble() {
     const idx = Math.floor(Math.random() * LETTERS.length)
     setCurrentLetter(LETTERS[idx])
     setStage('closed')
-    setTypedText('')
     setTimeout(() => setShowEnvelope(true), 200)
   }
 
@@ -274,7 +251,6 @@ export default function EnergyBubble() {
 
   return (
     <>
-      {/* Particles */}
       <div className="fixed inset-0 pointer-events-none" style={{ zIndex: 9998 }}>
         <AnimatePresence>
           {particles.map((p) => (
@@ -293,7 +269,6 @@ export default function EnergyBubble() {
         </AnimatePresence>
       </div>
 
-      {/* Button */}
       <div className="relative flex items-center justify-end">
         <AnimatePresence>
           {hovered && (
@@ -316,7 +291,7 @@ export default function EnergyBubble() {
           whileHover={{ scale: 1.12 }}
           whileTap={{ scale: 0.94 }}
           className="w-10 h-10 flex items-center justify-center rounded-full text-lg cursor-pointer select-none"
-          style={{ background: 'rgba(255,255,255,0.08)', backdropFilter: 'blur(12px)' }}
+          style={{ background: 'rgba(255, 220, 235, 0.12)', border: '1px solid rgba(255, 200, 220, 0.28)', color: '#ffe3f1', backdropFilter: 'blur(12px)' }}
           animate={{
             boxShadow: [
               '0 0 16px hsl(332 80% 55% / 0.15)',
@@ -326,11 +301,10 @@ export default function EnergyBubble() {
           }}
           transition={{ repeat: Infinity, duration: 2.5, ease: 'easeInOut' }}
         >
-          ✨
+          <Sparkles size={18} strokeWidth={1.75} />
         </motion.button>
       </div>
 
-      {/* Modal overlay */}
       <AnimatePresence>
         {showEnvelope && (
           <motion.div
@@ -346,7 +320,6 @@ export default function EnergyBubble() {
             }}
             onClick={closeModal}
           >
-            {/* Ambient floating dust */}
             <div className="absolute inset-0 pointer-events-none overflow-hidden">
               {Array.from({ length: 18 }).map((_, i) => (
                 <motion.div
@@ -370,7 +343,6 @@ export default function EnergyBubble() {
               ))}
             </div>
 
-            {/* ── ENVELOPE STAGE ── */}
             <AnimatePresence mode="wait">
               {!letterRevealed ? (
                 <motion.div
@@ -386,16 +358,13 @@ export default function EnergyBubble() {
                     handleEnvelopeClick()
                   }}
                 >
-                  {/* Flap — rendered as an absolutely-positioned overlay on top of the SVG */}
                   <div className="relative cursor-pointer select-none" style={{ width: 320, height: 220 }}>
-                    {/* Base envelope + paper + bottom flap */}
                     <EnvelopeSVG
                       flapOpen={flapOpen}
                       paperY={paperY}
                       showSeal={showSeal}
                     />
 
-                    {/* Top flap — 3D flip via CSS transform */}
                     <motion.div
                       className="absolute left-0 top-0 overflow-hidden pointer-events-none"
                       style={{
@@ -413,7 +382,6 @@ export default function EnergyBubble() {
                         mass: 1.1,
                       }}
                     >
-                      {/* Front face (pink) */}
                       <svg
                         viewBox="0 0 320 114"
                         width={320}
@@ -435,15 +403,12 @@ export default function EnergyBubble() {
                           fill="url(#flapFront)"
                           clipPath="url(#flapClip)"
                         />
-                        {/* Top corners rounded */}
                         <rect x="0" y="0" width="12" height="12" rx="12" fill="url(#flapFront)" />
                         <rect x="308" y="0" width="12" height="12" rx="12" fill="url(#flapFront)" />
-                        {/* Edge highlight */}
                         <line x1="0" y1="1" x2="160" y2="114" stroke="rgba(255,255,255,0.22)" strokeWidth="1.5" />
                         <line x1="320" y1="1" x2="160" y2="114" stroke="rgba(255,255,255,0.22)" strokeWidth="1.5" />
                       </svg>
 
-                      {/* Back face (cream, shown when flap is open) */}
                       <svg
                         viewBox="0 0 320 114"
                         width={320}
@@ -465,7 +430,6 @@ export default function EnergyBubble() {
                     </motion.div>
                   </div>
 
-                  {/* Instruction hint */}
                   <motion.p
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 0.65, y: 0 }}
@@ -477,7 +441,6 @@ export default function EnergyBubble() {
                   </motion.p>
                 </motion.div>
               ) : (
-                /* ── LETTER CARD ── */
                 <motion.div
                   key="letter-card"
                   initial={{ opacity: 0, scale: 0.75, y: 40, rotateX: 8 }}
@@ -500,7 +463,6 @@ export default function EnergyBubble() {
                     whileHover={{ scale: 1.015 }}
                     transition={{ duration: 0.25 }}
                   >
-                    {/* Ruled lines background */}
                     <div className="absolute inset-0 pointer-events-none">
                       {Array.from({ length: 12 }).map((_, i) => (
                         <div
@@ -515,7 +477,6 @@ export default function EnergyBubble() {
                       ))}
                     </div>
 
-                    {/* Corner decorations */}
                     {[
                       'top-4 left-4 border-t border-l rounded-tl-md',
                       'top-4 right-4 border-t border-r rounded-tr-md',
@@ -529,7 +490,6 @@ export default function EnergyBubble() {
                       />
                     ))}
 
-                    {/* Heart */}
                     <motion.span
                       initial={{ scale: 0, rotate: -15 }}
                       animate={{ scale: 1, rotate: 0 }}
@@ -540,7 +500,6 @@ export default function EnergyBubble() {
                       💌
                     </motion.span>
 
-                    {/* Text */}
                     <p
                       className="text-center leading-relaxed relative z-10"
                       style={{
@@ -551,19 +510,18 @@ export default function EnergyBubble() {
                         minHeight: '3em',
                       }}
                     >
-                      {typedText}
+                      {typed.shown}
                       <motion.span
                         animate={{ opacity: [1, 0] }}
                         transition={{ duration: 0.48, repeat: Infinity }}
                         className="inline-block w-0.5 h-5 ml-1 align-middle"
                         style={{
                           background: 'hsl(340 50% 52%)',
-                          display: typedText.length >= currentLetter.length ? 'none' : 'inline-block',
+                          display: typed.done ? 'none' : 'inline-block',
                         }}
                       />
                     </p>
 
-                    {/* Signature line */}
                     <motion.div
                       initial={{ scaleX: 0 }}
                       animate={{ scaleX: 1 }}

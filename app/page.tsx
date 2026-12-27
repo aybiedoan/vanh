@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import dynamic from 'next/dynamic'
+import { PomodoroProvider } from '@/components/lofi/pomodoro/PomodoroProvider'
 
 const Dashboard = dynamic(() => import('@/components/lofi/Dashboard'), { ssr: false })
 const Showroom = dynamic(() => import('@/components/lofi/Showroom'), { ssr: false })
@@ -13,6 +14,7 @@ export default function LofiExamCanvas() {
   const [view, setView] = useState<View>('dashboard')
 
   return (
+    <PomodoroProvider>
     <div className="relative w-screen h-screen overflow-hidden">
       <AnimatePresence mode="wait">
         {view === 'dashboard' ? (
@@ -40,5 +42,6 @@ export default function LofiExamCanvas() {
         )}
       </AnimatePresence>
     </div>
+    </PomodoroProvider>
   )
 }

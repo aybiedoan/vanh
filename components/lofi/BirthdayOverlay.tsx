@@ -2,26 +2,17 @@
 
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Heart } from 'lucide-react'
+import { Cake, X, Heart } from 'lucide-react'
 import { asset } from '@/lib/asset'
+import { createTrack, holdPlaylist, type Track } from '@/lib/audio/background'
+import { isOccasion } from '@/lib/occasions'
+import { useTypewriter } from '@/hooks/useTypewriter'
 import {
   LOCK_1_QUESTION, LOCK_1_ANSWER,
   LOCK_2_DURATION_MS,
   LOCK_3_QUESTION, LOCK_3_OPTIONS, LOCK_3_CORRECT_INDEX,
   LETTER_TEXT, FINAL_LINE,
 } from '@/lib/birthday/constants'
-
-// Chỉ hiển thị icon vào đúng ngày 26/09/2026 theo giờ Việt Nam (GMT+7)
-function isBirthdayDay(): boolean {
-  const now = new Date()
-  // Shift sang giờ VN rồi đọc bằng getUTC* để tránh lệ thuộc timezone máy
-  const vn = new Date(now.getTime() + 7 * 60 * 60 * 1000)
-  return (
-    vn.getUTCFullYear() === 2026 &&
-    vn.getUTCMonth() === 8 && // tháng 9 (0-indexed)
-    vn.getUTCDate() === 26
-  )
-}
 
 type BirthdayState =
   | 'IDLE' | 'PASSWORD' | 'INTRO_VIDEO'
@@ -38,7 +29,6 @@ const HPBD_VIDEO_URL = asset('/assets/birthday/hpbd.mp4')
 const BD_BGM_URL = asset('/assets/birthday/bd-bgm.mp3')
 const MEMORY_46_URL = asset('/assets/img/memory-46.webp')
 
-// ─── Thanh tiến trình 1/3, 2/3, 3/3 ─────────────────────────────────────────
 function LockProgress({ current }: { current: 1 | 2 | 3 }) {
   return (
     <div className="flex items-center justify-center gap-2 mb-6">
@@ -61,7 +51,6 @@ function LockProgress({ current }: { current: 1 | 2 | 3 }) {
   )
 }
 
-// ─── PasswordGate: nhập mật khẩu mở quà ─────────────────────────────────────
 function PasswordGate({ onSuccess }: { onSuccess: () => void }) {
   const [value, setValue] = useState('')
   const [error, setError] = useState(false)
@@ -152,7 +141,6 @@ function PasswordGate({ onSuccess }: { onSuccess: () => void }) {
   )
 }
 
-// ─── Video toàn màn hình (tái sử dụng cho intro / candle / hpbd) ────────────
 function FullscreenVideo({ src, onEnd }: { src: string; onEnd: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null)
 
@@ -182,7 +170,6 @@ function FullscreenVideo({ src, onEnd }: { src: string; onEnd: () => void }) {
   )
 }
 
-// ─── Khóa 1: nhập số ────────────────────────────────────────────────────────
 function Lock1({ onSuccess }: { onSuccess: () => void }) {
   const [value, setValue] = useState('')
   const [error, setError] = useState(false)
@@ -261,7 +248,6 @@ function Lock1({ onSuccess }: { onSuccess: () => void }) {
   )
 }
 
-// ─── Khóa 2: chạm giữ 3 giây với radial progress ────────────────────────────
 function Lock2({ onSuccess }: { onSuccess: () => void }) {
   const [progress, setProgress] = useState(0)
   const [error, setError] = useState(false)
@@ -365,7 +351,6 @@ function Lock2({ onSuccess }: { onSuccess: () => void }) {
   )
 }
 
-// ─── Khóa 3: trắc nghiệm ────────────────────────────────────────────────────
 function Lock3({ onSuccess }: { onSuccess: () => void }) {
   const [wrongIdx, setWrongIdx] = useState<number | null>(null)
   const [correctIdx, setCorrectIdx] = useState<number | null>(null)
@@ -441,7 +426,6 @@ function Lock3({ onSuccess }: { onSuccess: () => void }) {
   )
 }
 
-// ─── Balloons: bóng bay trôi lên bằng framer-motion + CSS border-radius ─────
 function Balloons() {
   const balloons = useMemo(
     () =>
@@ -499,7 +483,6 @@ function Balloons() {
               position: 'relative',
             }}
           >
-            {/* Dây bóng */}
             <div
               style={{
                 position: 'absolute',
@@ -518,7 +501,6 @@ function Balloons() {
   )
 }
 
-// ─── Celebration: timeline 4 giây (burst → reveal → ready) ──────────────────
 function Celebration({ onNext }: { onNext: () => void }) {
   const [phase, setPhase] = useState<'burst' | 'reveal' | 'ready'>('burst')
   const fireworkTimeouts = useRef<ReturnType<typeof setTimeout>[]>([])
@@ -528,7 +510,6 @@ function Celebration({ onNext }: { onNext: () => void }) {
     const run = async () => {
       try {
         const confetti = (await import('canvas-confetti')).default
-        // Giây 0–1: burst mạnh giữa màn hình (khoảnh khắc chạm)
         confetti({
           particleCount: 140,
           spread: 100,
@@ -536,7 +517,6 @@ function Celebration({ onNext }: { onNext: () => void }) {
           origin: { x: 0.5, y: 0.55 },
           colors: ['#ffb6c1', '#ff69b4', '#ffe3f1', '#ffd700', '#fff2b0'],
         })
-        // Giây 1–3: 2 luồng cannon từ góc dưới chụm vào giữa
         const end = Date.now() + 2000
         const frame = () => {
           if (cancelled) return
@@ -560,7 +540,6 @@ function Celebration({ onNext }: { onNext: () => void }) {
         }
         frame()
 
-        // 5 đợt pháo hoa rải rác trên bầu trời (giây 2 → 6)
         for (let i = 0; i < 5; i++) {
           const t = setTimeout(() => {
             if (cancelled) return
@@ -585,9 +564,8 @@ function Celebration({ onNext }: { onNext: () => void }) {
     }
     run()
 
-    // Timeline
-    const t1 = setTimeout(() => setPhase('reveal'), 2000) // giây 2 → bắt đầu fade chữ + vignette
-    const t2 = setTimeout(() => setPhase('ready'), 4000)  // giây 4 → hiện nút
+    const t1 = setTimeout(() => setPhase('reveal'), 2000)
+    const t2 = setTimeout(() => setPhase('ready'), 4000)
     return () => {
       cancelled = true
       clearTimeout(t1)
@@ -604,7 +582,6 @@ function Celebration({ onNext }: { onNext: () => void }) {
       exit={{ opacity: 0 }}
       className="absolute inset-0 flex items-center justify-center"
     >
-      {/* Vignette tối dần (giây 2 → 4) */}
       <motion.div
         className="absolute inset-0 pointer-events-none"
         initial={{ opacity: 0 }}
@@ -616,11 +593,9 @@ function Celebration({ onNext }: { onNext: () => void }) {
         }}
       />
 
-      {/* Bóng bay trôi lên khi nút Happy Birthday xuất hiện */}
       {phase === 'ready' && <Balloons />}
 
       <div className="relative z-10 flex flex-col items-center text-center px-6">
-        {/* Chữ chúc mừng — hiện giây 1, mờ đi giây 2+ */}
         <motion.div
           initial={{ scale: 0.4, opacity: 0 }}
           animate={{
@@ -658,7 +633,6 @@ function Celebration({ onNext }: { onNext: () => void }) {
           </p>
         </motion.div>
 
-        {/* Nút Happy Birthday — spotlight (giây 4+) */}
         {phase === 'ready' && (
           <motion.button
             initial={{ opacity: 0, scale: 0.85 }}
@@ -677,7 +651,6 @@ function Celebration({ onNext }: { onNext: () => void }) {
               fontSize: '1rem',
               letterSpacing: '0.04em',
               touchAction: 'manipulation',
-              // Spotlight: hào quang tỏa ra quanh nút
               boxShadow:
                 '0 0 40px 8px rgba(255,182,193,0.55), 0 0 90px 24px rgba(255,160,200,0.28)',
             }}
@@ -690,10 +663,8 @@ function Celebration({ onNext }: { onNext: () => void }) {
   )
 }
 
-// ─── HappyBirthdayTitle: chữ "Happy Birthday" từng ký tự một màu ────────────
 function HappyBirthdayTitle() {
   const text = 'Happy Birthday'
-  // Bảng màu cầu vồng — chỉnh tại đây nếu muốn đổi tông
   const colors = [
     '#FF6584', '#FF8E72', '#FFAAA6', '#FFD3B6', '#FFD93D',
     '#6BCB77', '#4D96FF', '#9B51E0', '#F38BA8', '#A6E3A1',
@@ -745,9 +716,7 @@ function HappyBirthdayTitle() {
   )
 }
 
-// ─── StarSkyScene: bầu trời sao lặp + bong bóng + pháo hoa + nút mở thư ─────
 function StarSkyScene({ onOpenLetter }: { onOpenLetter: () => void }) {
-  // Sinh sao 1 lần, giữ nguyên qua re-render
   const stars = useMemo(
     () =>
       Array.from({ length: 90 }, (_, i) => ({
@@ -762,7 +731,6 @@ function StarSkyScene({ onOpenLetter }: { onOpenLetter: () => void }) {
     []
   )
 
-  // Bong bóng nhỏ trôi lên
   const bubbles = useMemo(
     () =>
       Array.from({ length: 18 }, (_, i) => ({
@@ -776,7 +744,6 @@ function StarSkyScene({ onOpenLetter }: { onOpenLetter: () => void }) {
     []
   )
 
-  // Pháo hoa định kỳ
   useEffect(() => {
     let cancelled = false
     let intervalId: ReturnType<typeof setInterval> | null = null
@@ -823,7 +790,6 @@ function StarSkyScene({ onOpenLetter }: { onOpenLetter: () => void }) {
           'radial-gradient(ellipse at 50% 30%, #2a0f3a 0%, #150720 55%, #08030d 100%)',
       }}
     >
-      {/* Sao lấp lánh */}
       <div className="absolute inset-0 pointer-events-none">
         {stars.map((s) => (
           <motion.div
@@ -848,7 +814,6 @@ function StarSkyScene({ onOpenLetter }: { onOpenLetter: () => void }) {
         ))}
       </div>
 
-      {/* Bong bóng trôi lên */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
         {bubbles.map((b) => (
           <motion.div
@@ -887,12 +852,9 @@ function StarSkyScene({ onOpenLetter }: { onOpenLetter: () => void }) {
         ))}
       </div>
 
-      {/* Layout dọc: tiêu đề — ảnh — nút */}
       <div className="absolute inset-0 z-10 flex flex-col items-center justify-between px-6 pt-[7vh] pb-[8vh]">
-        {/* Chữ Happy Birthday nhiều màu */}
         <HappyBirthdayTitle />
 
-        {/* Ảnh kỷ niệm memory-46 */}
         <motion.div
           initial={{ opacity: 0, scale: 0.85, y: 30, rotate: -3 }}
           animate={{ opacity: 1, scale: 1, y: 0, rotate: -3 }}
@@ -932,7 +894,6 @@ function StarSkyScene({ onOpenLetter }: { onOpenLetter: () => void }) {
           />
         </motion.div>
 
-        {/* Nút mở thư */}
         <motion.button
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -961,7 +922,6 @@ function StarSkyScene({ onOpenLetter }: { onOpenLetter: () => void }) {
   )
 }
 
-// ─── LetterSeal: phong bì + con dấu sáp ─────────────────────────────────────
 function LetterSeal({ onOpen }: { onOpen: () => void }) {
   const [opening, setOpening] = useState(false)
   const handleClick = () => {
@@ -1009,29 +969,24 @@ function LetterSeal({ onOpen }: { onOpen: () => void }) {
   )
 }
 
-// ─── LetterReading: typewriter + auto-scroll ────────────────────────────────
 function LetterReading({ onDone }: { onDone: () => void }) {
-  const [text, setText] = useState('')
   const [showFinal, setShowFinal] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
+  const { shown, done } = useTypewriter(LETTER_TEXT, { speed: 45 })
 
   useEffect(() => {
-    let idx = 0
-    const iv = setInterval(() => {
-      if (idx < LETTER_TEXT.length) {
-        idx++
-        setText(LETTER_TEXT.slice(0, idx))
-        if (containerRef.current) {
-          containerRef.current.scrollTop = containerRef.current.scrollHeight
-        }
-      } else {
-        clearInterval(iv)
-        setTimeout(() => setShowFinal(true), 800)
-        setTimeout(onDone, 8000)
-      }
-    }, 45)
-    return () => clearInterval(iv)
-  }, [onDone])
+    containerRef.current?.scrollTo({ top: containerRef.current.scrollHeight })
+  }, [shown])
+
+  useEffect(() => {
+    if (!done) return
+    const finalLine = setTimeout(() => setShowFinal(true), 800)
+    const leave = setTimeout(onDone, 8000)
+    return () => {
+      clearTimeout(finalLine)
+      clearTimeout(leave)
+    }
+  }, [done])
 
   return (
     <motion.div
@@ -1056,7 +1011,7 @@ function LetterReading({ onDone }: { onDone: () => void }) {
             whiteSpace: 'pre-line',
           }}
         >
-          {text}
+          {shown}
           {!showFinal && (
             <motion.span
               animate={{ opacity: [1, 0] }}
@@ -1081,13 +1036,18 @@ function LetterReading({ onDone }: { onDone: () => void }) {
   )
 }
 
-// ─── Main component: FSM + audio + cleanup ──────────────────────────────────
 function BirthdayOverlayInner() {
   const [state, setState] = useState<BirthdayState>('IDLE')
   const [isOpen, setIsOpen] = useState(false)
-  const bgmRef = useRef<HTMLAudioElement | null>(null)
-  const bdBgmRef = useRef<HTMLAudioElement | null>(null) // ← THÊM
-  const bgmStartedRef = useRef(false) // guard: BGM chỉ fade-in 1 lần / session
+  const bgmRef = useRef<Track | null>(null)
+  const starSkyBgmRef = useRef<Track | null>(null)
+  const releasePlaylistRef = useRef<(() => void) | null>(null)
+
+  const stopMusic = useCallback(() => {
+    bgmRef.current?.stop()
+    starSkyBgmRef.current?.stop()
+    releasePlaylistRef.current?.()
+  }, [])
 
   const handleOpen = useCallback(() => {
     setIsOpen(true)
@@ -1095,116 +1055,31 @@ function BirthdayOverlayInner() {
   }, [])
 
   const handlePasswordSuccess = useCallback(() => {
-    // 1. Tắt nhạc PlaylistWidget (event đã có sẵn trong PlaylistWidget)
-    try { window.dispatchEvent(new Event('confession:play')) } catch {}
-    // 2. Preload BGM trong user gesture → unlock autoplay iOS
-    if (!bgmRef.current) {
-      const a = new Audio(BGM_URL)
-      a.loop = true
-      a.volume = 0
-      // ── iOS unlock: gọi play() rồi pause() ngay trong user gesture ──
-      a.play()
-        .then(() => { try { a.pause(); a.currentTime = 0 } catch {} })
-        .catch(() => {})
-      bgmRef.current = a
-    }
+    releasePlaylistRef.current = holdPlaylist()
+    bgmRef.current ??= createTrack(BGM_URL, { volume: 0.7, loop: true })
+    bgmRef.current.unlock()
     setState('INTRO_VIDEO')
   }, [])
 
   const handleClose = useCallback(() => {
-    if (bgmRef.current) {
-      bgmRef.current.pause()
-      bgmRef.current.currentTime = 0
-      bgmRef.current.muted = false // ← reset để lần sau BGM phát lại được
-    }
-    // ← THÊM: dừng bd-bgm khi đóng overlay
-    if (bdBgmRef.current) {
-      bdBgmRef.current.pause()
-      bdBgmRef.current.currentTime = 0
-      bdBgmRef.current = null
-    }
-    bgmStartedRef.current = false // ← reset guard để lần mở sau BGM phát lại từ đầu
-    try { window.dispatchEvent(new Event('confession:stop')) } catch {}
+    stopMusic()
     setIsOpen(false)
     setState('IDLE')
-  }, [])
+  }, [stopMusic])
 
-  // Bắt đầu phát BGM ngay khi intro kết thúc (state chuyển sang LOCK_1)
   useEffect(() => {
-    if (state !== 'LOCK_1' || !bgmRef.current || bgmStartedRef.current) return
-    bgmStartedRef.current = true
-
-    const a = bgmRef.current
-    try { a.currentTime = 0 } catch {}
-    a.volume = 0
-    a.play().catch(() => {})
-
-    const start = performance.now()
-    const fade = () => {
-      const t = Math.min(1, (performance.now() - start) / 2000)
-      a.volume = 0.7 * t
-      if (t < 1) requestAnimationFrame(fade)
+    if (state === 'LOCK_1') bgmRef.current?.fadeIn(2000)
+    if (state === 'CANDLE_VIDEO') bgmRef.current?.fadeOut(800)
+    if (state === 'STAR_SKY') {
+      starSkyBgmRef.current ??= createTrack(BD_BGM_URL, { volume: 0.7, loop: true })
+      starSkyBgmRef.current.fadeIn(2000)
     }
-    fade()
   }, [state])
 
-  // Kết thúc BGM khi user nhấn "Happy Birthday" (chuyển sang CANDLE_VIDEO):
-  // fade-out âm lượng về 0 rồi pause hẳn
-  useEffect(() => {
-    if (state !== 'CANDLE_VIDEO' || !bgmRef.current) return
-    const a = bgmRef.current
-    const startVol = a.volume
-    const start = performance.now()
-    const fade = () => {
-      const t = Math.min(1, (performance.now() - start) / 800)
-      a.volume = startVol * (1 - t)
-      if (t < 1) {
-        requestAnimationFrame(fade)
-      } else {
-        try { a.pause() } catch {}
-      }
-    }
-    fade()
-  }, [state])
-
-  // Phát bd-bgm.mp3 khi vào STAR_SKY — phát đến cuối, không dừng khi rời state
-  useEffect(() => {
-    if (state !== 'STAR_SKY' || bdBgmRef.current) return
-
-    const a = new Audio(BD_BGM_URL)
-    a.loop = true
-    a.volume = 0
-    a.play().catch(() => {})
-    bdBgmRef.current = a
-
-    const start = performance.now()
-    const fade = () => {
-      const t = Math.min(1, (performance.now() - start) / 2000)
-      a.volume = 0.7 * t
-      if (t < 1) requestAnimationFrame(fade)
-    }
-    fade()
-    // ← KHÔNG có cleanup pause — nhạc chạy tiếp qua LETTER_SEAL, LETTER_READING, OUTRO
-  }, [state])
-
-  // Cleanup khi unmount
-  useEffect(() => {
-    return () => {
-      if (bgmRef.current) {
-        bgmRef.current.pause()
-        bgmRef.current = null
-      }
-      // ← THÊM
-      if (bdBgmRef.current) {
-        bdBgmRef.current.pause()
-        bdBgmRef.current = null
-      }
-    }
-  }, [])
+  useEffect(() => stopMusic, [stopMusic])
 
   return (
     <>
-      {/* Trigger button */}
       <div className="relative flex items-center justify-end">
         <motion.button
           onClick={handleOpen}
@@ -1212,7 +1087,9 @@ function BirthdayOverlayInner() {
           whileTap={{ scale: 0.93 }}
           className="w-10 h-10 flex items-center justify-center rounded-full cursor-pointer select-none text-lg"
           style={{
-            background: 'rgba(255,255,255,0.08)',
+            background: 'rgba(255, 220, 235, 0.12)',
+            border: '1px solid rgba(255, 200, 220, 0.28)',
+            color: '#ffe3f1',
             backdropFilter: 'blur(12px)',
             touchAction: 'manipulation',
           }}
@@ -1226,11 +1103,10 @@ function BirthdayOverlayInner() {
           transition={{ repeat: Infinity, duration: 2.5, ease: 'easeInOut' }}
           title="Bí mật sinh nhật"
         >
-          🎂
+          <Cake size={18} strokeWidth={1.75} />
         </motion.button>
       </div>
 
-      {/* Overlay */}
       <AnimatePresence>
         {isOpen && (
           <motion.div
@@ -1307,6 +1183,6 @@ function BirthdayOverlayInner() {
 }
 
 export default function BirthdayOverlay() {
-  if (!isBirthdayDay()) return null
+  if (!isOccasion('birthday')) return null
   return <BirthdayOverlayInner />
 }

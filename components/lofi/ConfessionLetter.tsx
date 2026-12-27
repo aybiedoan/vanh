@@ -4,63 +4,29 @@ import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Mail, Lock, Heart, X } from 'lucide-react'
 import { asset } from '@/lib/asset'
+import { createTrack, holdPlaylist, type Track } from '@/lib/audio/background'
+import { isOccasion } from '@/lib/occasions'
+import { useTypewriter } from '@/hooks/useTypewriter'
 
-// ─── COMPONENT HIỆU ỨNG TYPING KÈM ÂM THANH CHUẨN XÁC ─────────────────
 function TypingText({ text, onComplete }: { text: string; onComplete?: () => void }) {
-  const [displayedText, setDisplayedText] = useState('')
-  const onCompleteRef = useRef(onComplete)
-
-  // Cập nhật reference mới nhất của onComplete để tránh stale closure
-  useEffect(() => {
-    onCompleteRef.current = onComplete
-  }, [onComplete])
+  const soundRef = useRef<HTMLAudioElement | null>(null)
 
   useEffect(() => {
-    let index = 0
-    let isCancelled = false
-    setDisplayedText('') 
+    soundRef.current = new Audio(asset('/assets/snd/typing.mp3'))
+    soundRef.current.preload = 'auto'
+  }, [])
 
-    // Khởi tạo đối tượng âm thanh gõ phím mẫu
-    const typeSound = new Audio(asset('/assets/snd/typing.mp3'))
-    typeSound.volume = 0.35
-    typeSound.preload = 'auto'
-
-    let timeoutId: ReturnType<typeof setTimeout>
-
-    const type = () => {
-      if (isCancelled) return
-
-      if (index < text.length) {
-        const nextChar = text.charAt(index)
-        
-        // FIX: Sử dụng phương thức cắt chuỗi tuyệt đối để không bao giờ bị lặp chữ
-        setDisplayedText(text.slice(0, index + 1))
-
-        // FIX SOUND: Clone node giúp âm thanh gõ phím chồng lên nhau mượt mà, không bị nghẹt tiếng
-        if (nextChar !== ' ' && nextChar !== '\n') {
-          const soundClone = typeSound.cloneNode() as HTMLAudioElement
-          soundClone.volume = 0.25
-          soundClone.play().catch(() => {})
-        }
-
-        index++
-        timeoutId = setTimeout(type, 100) // Tốc độ gõ chữ 100ms
-      } else {
-        // Hoàn thành gõ chữ an toàn
-        if (onCompleteRef.current) {
-          onCompleteRef.current()
-        }
-      }
-    }
-
-    // Kích hoạt chuỗi gõ chữ sau 200ms khi giao diện ổn định
-    timeoutId = setTimeout(type, 200)
-
-    return () => {
-      isCancelled = true
-      clearTimeout(timeoutId)
-    }
-  }, [text])
+  const { shown } = useTypewriter(text, {
+    speed: 100,
+    delay: 100,
+    onChar: (char) => {
+      if (!soundRef.current || char === ' ' || char === '\n') return
+      const sound = soundRef.current.cloneNode() as HTMLAudioElement
+      sound.volume = 0.25
+      sound.play().catch((err) => console.warn('Không phát được tiếng gõ:', err))
+    },
+    onDone: onComplete,
+  })
 
   return (
     <h2 
@@ -72,7 +38,7 @@ function TypingText({ text, onComplete }: { text: string; onComplete?: () => voi
         whiteSpace: 'pre-line'
       }}
     >
-      {displayedText}
+      {shown}
       <motion.span
         animate={{ opacity: [1, 0, 1] }}
         transition={{ repeat: Infinity, duration: 0.8 }}
@@ -82,28 +48,26 @@ function TypingText({ text, onComplete }: { text: string; onComplete?: () => voi
   )
 }
 
-// ─── NÚT BẤM PHONG THƯ HỒNG PASTEL ────────────────────────────────────
 function ConfessionLetterButton({ onClick }: { onClick: () => void }) {
   return (
     <motion.button
       onClick={onClick}
       whileHover={{ 
         scale: 1.12,
-        background: 'rgba(255, 200, 220, 0.25)', // Hồng pastel sáng hơn khi đưa chuột vào
+        background: 'rgba(255, 200, 220, 0.25)',
         borderColor: 'rgba(255, 180, 210, 0.6)',
       }}
       whileTap={{ scale: 0.93 }}
       className="w-10 h-10 flex items-center justify-center rounded-full cursor-pointer select-none text-lg"
       style={{
-        // Thiết kế kính mờ tone Hồng Pastel nhẹ nhàng hòa hợp với không gian đêm
-        background: 'rgba(255, 192, 203, 0.15)',
+        background: 'rgba(255, 220, 235, 0.12)',
+        color: '#ffe3f1',
         backdropFilter: 'blur(12px)',
-        border: '1px solid rgba(255, 182, 193, 0.35)',
+        border: '1px solid rgba(255, 200, 220, 0.28)',
       }}
       animate={{
         y: [0, -6, 0],
         scale: [1, 1.03, 1],
-        // Vòng hào quang phát sáng mờ hồng pastel nhịp nhàng bao quanh nút
         boxShadow: [
           '0 0 10px 1px rgba(255, 182, 193, 0.2), 0 4px 12px rgba(0,0,0,0.15)',
           '0 0 22px 4px rgba(255, 182, 193, 0.45), 0 4px 12px rgba(0,0,0,0.15)',
@@ -112,12 +76,11 @@ function ConfessionLetterButton({ onClick }: { onClick: () => void }) {
       }}
       transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
     >
-      💌
+      <Mail size={18} strokeWidth={1.75} />
     </motion.button>
   )
 }
 
-// ─── MODAL ĐIỀU HƯỚNG CHÍNH ───────────────────────────────────────────
 function ConfessionLetterModalInner() {
   const [isOpen, setIsOpen] = useState(false)
   const [step, setStep] = useState<'password' | 'letter'>('password')
@@ -125,38 +88,14 @@ function ConfessionLetterModalInner() {
   const [isError, setIsError] = useState(false)
   const [showSubText, setShowSubText] = useState(false)
   
-  const audioRef = useRef<HTMLAudioElement | null>(null)
-  const hasPlayedAudio = useRef(false) // CHỐNG LẶP NHẠC: Khóa bảo vệ phát nhạc đúng 1 lần
-
-  const playConfessionAudio = () => {
-    // Nếu đã phát rồi thì chặn đứng không cho gọi trùng lệnh phát nhạc nữa
-    if (hasPlayedAudio.current) return
-    hasPlayedAudio.current = true
-
-    try {
-      const a = audioRef.current
-      if (a && typeof a.canPlayType === 'function' && a.canPlayType('audio/mpeg')) {
-        try { a.currentTime = 0 } catch (_) {}
-        a.play().catch((playErr) => {
-          console.warn('Confession audio failed to play:', playErr)
-        })
-      }
-    } catch (err) {
-      console.warn('Confession audio error:', err)
-    }
-  }
+  const songRef = useRef<Track | null>(null)
+  const releasePlaylistRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
-    audioRef.current = new Audio(asset('/assets/snd/totinh.mp3'))
-    if (audioRef.current) {
-      audioRef.current.loop = false
-      audioRef.current.volume = 0.9
-    }
+    songRef.current = createTrack(asset('/assets/snd/totinh.mp3'), { volume: 0.9 })
     return () => {
-      if (audioRef.current) {
-        audioRef.current.pause()
-        audioRef.current = null
-      }
+      songRef.current?.stop()
+      releasePlaylistRef.current?.()
     }
   }, [])
 
@@ -165,9 +104,7 @@ function ConfessionLetterModalInner() {
     if (password === '1406') {
       setIsError(false)
       setStep('letter')
-      
-      // Gửi tín hiệu báo cho sảnh biết để pause nhạc nền sảnh
-      try { window.dispatchEvent(new Event('confession:play')) } catch {}
+      releasePlaylistRef.current = holdPlaylist()
     } else {
       setIsError(true)
       setPassword('')
@@ -180,16 +117,8 @@ function ConfessionLetterModalInner() {
     setStep('password')
     setPassword('')
     setShowSubText(false)
-    hasPlayedAudio.current = false // Reset khóa bảo vệ để có thể mở lại lần sau
-    
-    if (audioRef.current) {
-      try {
-        audioRef.current.pause()
-        audioRef.current.currentTime = 0
-      } catch (e) {}
-    }
-    // Gửi tín hiệu mở lại nhạc nền sảnh
-    try { window.dispatchEvent(new Event('confession:stop')) } catch {}
+    songRef.current?.stop()
+    releasePlaylistRef.current?.()
   }
 
   return (
@@ -224,7 +153,6 @@ function ConfessionLetterModalInner() {
                 <X size={16} />
               </button>
 
-              {/* BƯỚC 1: XÁC THỰC MẬT KHẨU */}
               {step === 'password' && (
                 <motion.div key="pwd-step" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="w-full">
                   <div 
@@ -284,7 +212,6 @@ function ConfessionLetterModalInner() {
                 </motion.div>
               )}
 
-              {/* BƯỚC 2: HIỂN THỊ LỜI BÀY TỎ LÃNG MẠN */}
               {step === 'letter' && (
                 <motion.div
                   key="letter-step"
@@ -306,7 +233,7 @@ function ConfessionLetterModalInner() {
                     text={`"Anh thích em, \n làm bạn gái anh nha!"`} 
                     onComplete={() => {
                       setShowSubText(true)
-                      playConfessionAudio() // Nhạc phát chuẩn xác duy nhất 1 lần khi kết thúc gõ chữ
+                      songRef.current?.play()
                     }} 
                   />
 
@@ -332,15 +259,8 @@ function ConfessionLetterModalInner() {
   )
 }
 
-// Chỉ hiển thị nút/Modal Confession Letter vào đúng ngày 14/06 hằng năm
-function isConfessionDay(): boolean {
-  const now = new Date()
-  // getMonth() trả về 0-indexed: tháng 6 = 5
-  return now.getMonth() === 5 && now.getDate() === 14
-}
-
 export function ConfessionLetterModal() {
-  if (!isConfessionDay()) return null
+  if (!isOccasion('confession')) return null
   return <ConfessionLetterModalInner />
 }
 

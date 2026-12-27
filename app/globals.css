@@ -49,18 +49,26 @@
   }
 }
 
-/* Odometer digit clip */
+@utility tap-area {
+  position: relative;
+  @media (pointer: coarse) {
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -8px;
+    }
+  }
+}
+
 .odometer-clip {
   overflow: hidden;
   display: inline-block;
   position: relative;
 }
 
-/* Scrollbar hide */
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-/* Particle canvas */
 #particle-canvas {
   pointer-events: none;
   position: fixed;

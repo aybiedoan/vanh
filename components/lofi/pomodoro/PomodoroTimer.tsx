@@ -3,8 +3,8 @@
 import { useState } from 'react'
 import { motion, AnimatePresence, useDragControls } from 'framer-motion'
 import { Settings, ChevronDown, ChevronUp, Play, Pause, Timer } from 'lucide-react'
-import { usePomodoro } from '@/hooks/usePomodoro'
 import { MODE_META } from '@/lib/pomodoro/constants'
+import { usePomodoroContext } from './PomodoroProvider'
 import ModeTabs from './ModeTabs'
 import TimerDisplay from './TimerDisplay'
 import TimerControls from './TimerControls'
@@ -16,7 +16,7 @@ export default function PomodoroTimer({
 }: {
   containerRef?: React.RefObject<HTMLDivElement | null>
 }) {
-  const p = usePomodoro()
+  const p = usePomodoroContext()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [isCollapsed, setIsCollapsed] = useState(true)
   const dragControls = useDragControls()
@@ -50,7 +50,6 @@ export default function PomodoroTimer({
         touchAction: 'none',
       }}
     >
-      {/* Header bar — luôn hiển thị */}
       <div
         onPointerDown={(e) => dragControls.start(e)}
         className="flex items-center justify-between w-full cursor-move select-none"
@@ -72,32 +71,31 @@ export default function PomodoroTimer({
           {isCollapsed && (
             <button
               onClick={p.startOrPause}
-              className="w-6 h-6 rounded-full flex items-center justify-center bg-white/10 hover:bg-white/20 text-[#ffe3f1] transition-colors"
+              className="tap-area w-8 h-8 rounded-full flex items-center justify-center bg-white/10 hover:bg-white/20 text-[#ffe3f1] transition-colors"
               title={isRunning ? 'Tạm dừng' : 'Bắt đầu'}
             >
-              {isRunning ? <Pause size={10} /> : <Play size={10} className="ml-0.5" />}
+              {isRunning ? <Pause size={14} /> : <Play size={14} className="ml-0.5" />}
             </button>
           )}
           <button
             onClick={() => setSettingsOpen(true)}
-            className="w-6 h-6 rounded-full flex items-center justify-center hover:bg-white/5 transition-colors"
+            className="tap-area w-8 h-8 rounded-full flex items-center justify-center hover:bg-white/5 transition-colors"
             style={{ color: '#ffe3f1' }}
             title="Cài đặt"
           >
-            <Settings size={12} />
+            <Settings size={16} />
           </button>
           <button
             onClick={() => setIsCollapsed((v) => !v)}
-            className="w-6 h-6 rounded-full flex items-center justify-center hover:bg-white/5 transition-colors"
+            className="tap-area w-8 h-8 rounded-full flex items-center justify-center hover:bg-white/5 transition-colors"
             style={{ color: 'hsl(330 100% 92%)' }}
             title={isCollapsed ? 'Mở rộng' : 'Thu gọn'}
           >
-            {isCollapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            {isCollapsed ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
           </button>
         </div>
       </div>
 
-      {/* Nội dung có thể mở rộng */}
       <AnimatePresence initial={false}>
         {!isCollapsed && (
           <motion.div
@@ -111,7 +109,6 @@ export default function PomodoroTimer({
               <ModeTabs mode={p.mode} onSelect={p.setMode} />
 
               <div className="flex flex-col xl:flex-row">
-                {/* Cột trái: đồng hồ + điều khiển */}
                 <div className="flex flex-col items-center justify-center min-w-0 xl:flex-none xl:w-[270px]">
                   <TimerDisplay
                     mode={p.mode}
@@ -128,7 +125,6 @@ export default function PomodoroTimer({
                   />
                 </div>
 
-                {/* Cột phải: Tasks */}
                 <div
                   className="min-w-0 xl:flex-1 xl:border-l xl:pl-6"
                   style={{ borderColor: 'rgba(255,175,220,0.12)' }}

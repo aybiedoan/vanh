@@ -5,8 +5,9 @@ import { motion, AnimatePresence, useMotionValue, useSpring } from 'framer-motio
 import { ArrowLeft, X, Play, Volume2, VolumeX } from 'lucide-react'
 import { MEMORIES, GREETING_LINES, getFallbackImage, type MemoryItem } from '@/data/showroom-data'
 import { asset } from '@/lib/asset'
-
-// ─── Types ────────────────────────────────────────────────────────────────────
+import { createTrack, type Track } from '@/lib/audio/background'
+import { isOccasion } from '@/lib/occasions'
+import { useTypewriter } from '@/hooks/useTypewriter'
 
 type Star = {
   id: number
@@ -30,15 +31,6 @@ type ViewPhase = 'greeting' | 'starsky'
 
 const HAS_SEEN_GREETING_KEY = 'showroom_has_seen_greeting'
 
-// Chỉ hiển thị nút "Xem lời chúc" vào đúng ngày 1/6 hằng năm
-function isGreetingDay(): boolean {
-  const now = new Date()
-  // getMonth() trả về 0-indexed: tháng 6 = 5
-  return now.getMonth() === 5 && now.getDate() === 1
-}
-
-// ─── Stable seeded random (avoids hydration mismatch) ────────────────────────
-
 function seededRandom(seed: number) {
   let s = seed
   return () => {
@@ -46,8 +38,6 @@ function seededRandom(seed: number) {
     return (s >>> 0) / 0xffffffff
   }
 }
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function generateDecorativeStars(count: number, width: number, height: number): DecorativeStar[] {
   const rand = seededRandom(42)
@@ -64,10 +54,8 @@ function generateStars(count: number, width: number, height: number): Star[] {
   const rand = seededRandom(99)
   const stars: Star[] = []
   
-  // ─── CẤU HÌNH PHÂN BỔ ──────────────────────────────────────────────────────
-  const minDistance = 50  // Khoảng cách tối thiểu giữa các tâm sao (tính bằng pixel)
-  const maxAttempts = 100 // Số lần thử lại tối đa cho mỗi ngôi sao để tránh treo trình duyệt
-  // ───────────────────────────────────────────────────────────────────────────
+  const minDistance = 50
+  const maxAttempts = 100
 
   for (let i = 0; i < count; i++) {
     let x = 0
@@ -80,18 +68,16 @@ function generateStars(count: number, width: number, height: number): Star[] {
       y = padding + rand() * (height - padding * 2)
       attempts++
 
-      // Kiểm tra khoảng cách với tất cả các ngôi sao đã được chấp thuận trước đó
       isValid = true
       for (const existingStar of stars) {
         const dist = Math.hypot(x - existingStar.baseX, y - existingStar.baseY)
         if (dist < minDistance) {
           isValid = false
-          break // Bị trùng/quá gần, bẻ gãy vòng lặp để tìm tọa độ khác
+          break
         }
       }
     }
 
-    // Sau khi tìm được vị trí hợp lệ (hoặc đã cố hết 100 lần thử), đưa vào mảng
     stars.push({
       id: i,
       x,
@@ -117,8 +103,6 @@ function getNearest(stars: Star[], idx: number, count: number): number[] {
     .map((d) => d.i)
 }
 
-// ─── Preloaded Image ──────────────────────────────────────────────────────────
-
 function PreloadedImage({
   src,
   alt,
@@ -126,7 +110,7 @@ function PreloadedImage({
   className,
   style,
   objectFit = 'cover',
-  imgStyle, // 1. Thêm prop này để truyền style riêng cho thẻ img
+  imgStyle,
 }: {
   src: string
   alt: string
@@ -134,7 +118,7 @@ function PreloadedImage({
   className?: string
   style?: React.CSSProperties
   objectFit?: 'cover' | 'contain' | 'fill'
-  imgStyle?: React.CSSProperties // Định nghĩa kiểu dữ liệu
+  imgStyle?: React.CSSProperties
 }) {
   const [imageSrc, setImageSrc] = useState(src)
   const [loaded, setLoaded] = useState(false)
@@ -165,7 +149,7 @@ function PreloadedImage({
           objectFit: objectFit,
           opacity: loaded ? 1 : 0,
           transition: 'opacity 0.4s ease',
-          ...imgStyle, // 2. Kế thừa style động tại đây
+          ...imgStyle,
         }}
         onLoad={() => setLoaded(true)}
         onError={() => setImageSrc(getFallbackImage(fallbackIdx))}
@@ -173,8 +157,6 @@ function PreloadedImage({
     </div>
   )
 }
-
-// ─── Stardust Particles ───────────────────────────────────────────────────────
 
 function ModalStardust() {
   const rand = seededRandom(77)
@@ -208,38 +190,12 @@ function ModalStardust() {
   )
 }
 
-// ─── Typewriter (modal use) ───────────────────────────────────────────────────
-
 function TypewriterText({ text, delay = 0 }: { text: string; delay?: number }) {
-  const [displayed, setDisplayed] = useState('')
-  const done = displayed.length >= text.length
-
-  useEffect(() => {
-    setDisplayed('')
-    let idx = 0
-    const textLength = text.length
-    let iv: ReturnType<typeof setInterval> | null = null
-
-    const t = setTimeout(() => {
-      iv = setInterval(() => {
-        if (idx < textLength) {
-          idx++
-          setDisplayed(text.slice(0, idx))
-        } else if (iv) {
-          clearInterval(iv)
-        }
-      }, 40)
-    }, delay)
-
-    return () => {
-      clearTimeout(t)
-      if (iv) clearInterval(iv)
-    }
-  }, [text, delay])
+  const { shown, done } = useTypewriter(text, { speed: 40, delay })
 
   return (
     <span>
-      {displayed}
+      {shown}
       {!done && (
         <motion.span
           animate={{ opacity: [1, 0] }}
@@ -251,9 +207,6 @@ function TypewriterText({ text, delay = 0 }: { text: string; delay?: number }) {
     </span>
   )
 }
-
-// ─── 3D Photo Carousel ────────────────────────────────────────────────────────
-// Logic độc lập hoàn toàn với chữ — Tự động tính toán ảnh chính diện để mở phẳng
 
 function PhotoCarousel3D({ activeIndex }: { activeIndex: number }) {
   const rotationRef = useRef(0)
@@ -350,7 +303,6 @@ function PhotoCarousel3D({ activeIndex }: { activeIndex: number }) {
     }
   }
 
-  // ─── TOUCH HANDLERS FOR MOBILE ───────────────────────────────────────────
   const handleTouchStart = (e: React.TouchEvent) => {
     e.stopPropagation()
     setIsDragging(true)
@@ -365,7 +317,6 @@ function PhotoCarousel3D({ activeIndex }: { activeIndex: number }) {
 
   const handleTouchMove = (e: React.TouchEvent) => {
     if (!isDragging) return
-    // Ngăn chặn trình duyệt scroll màn hình khi đang vuốt carousel
     if (e.cancelable) e.preventDefault()
     e.stopPropagation()
     
@@ -396,7 +347,6 @@ function PhotoCarousel3D({ activeIndex }: { activeIndex: number }) {
       velocityRef.current = Math.max(-12, Math.min(12, velocityRef.current))
     }
   }
-  // ─────────────────────────────────────────────────────────────────────────
 
   const isMoving = isDragging || Math.abs(velocityRef.current) > 0.05
 
@@ -440,15 +390,12 @@ function PhotoCarousel3D({ activeIndex }: { activeIndex: number }) {
 
           const targetRotateY = isFront ? (-angle + diff) : -angle
           
-          // ─── THAY ĐỔI QUAN TRỌNG ĐỂ FIX LỖI LỆCH TÂM ───────────────────────
-          // Thay vì cộng extraZ vào TranslateZ, ta cộng thẳng vào bán kính (Radius) của Slot này.
           const extraRadius = isFront ? 85 : 0
           const currentRadius = radius + extraRadius
           
           const rad = (angle * Math.PI) / 180
           const x = Math.sin(rad) * currentRadius
           const z = Math.cos(rad) * currentRadius
-          // ──────────────────────────────────────────────────────────────────
 
           let distanceFromFront = Math.abs(idx - frontIndex)
           if (distanceFromFront > DISPLAY_COUNT / 2) {
@@ -472,7 +419,6 @@ function PhotoCarousel3D({ activeIndex }: { activeIndex: number }) {
               key={idx}
               className="absolute"
               style={{
-                // FIX: Chỉ dùng `z` thuần túy vì extraRadius đã xử lý độ nhô 3D hoàn hảo và cân bằng
                 transform: `translateX(${x}px) translateZ(${z}px) rotateY(${targetRotateY}deg)`,
                 transformStyle: 'preserve-3d',
                 transition: isMoving ? 'none' : 'transform 0.4s ease-out', 
@@ -511,77 +457,62 @@ function PhotoCarousel3D({ activeIndex }: { activeIndex: number }) {
   )
 }
 
-// ─── Greeting View ────────────────────────────────────────────────────────────
-
 const VISIBLE_LINE_COUNT = 2
 const CHAR_SPEED = 58
 const LINE_PAUSE = 900
+const LAST_LINE_PAUSE = 2100
 
-type LineEntry = {
-  id: number
-  lineIdx: number
-  text: string
-  charIdx: number
+function GreetingText({ text, onDone }: { text: string; onDone: () => void }) {
+  const { shown, done } = useTypewriter(text, { speed: CHAR_SPEED, onDone })
+  return (
+    <>
+      {shown}
+      {!done && (
+        <motion.span
+          animate={{ opacity: [1, 0] }}
+          transition={{ duration: 0.42, repeat: Infinity }}
+          className="inline-block w-0.5 h-5 ml-1 align-middle"
+          style={{ background: 'hsl(320 50% 72%)' }}
+        />
+      )}
+    </>
+  )
 }
 
 function GreetingView({
   onComplete,
   onBack,
-  musicEnabled,
 }: {
   onComplete: () => void
   onBack: () => void
-  musicEnabled: boolean
 }) {
   const [lineIdx, setLineIdx] = useState(0)
-  const [entries, setEntries] = useState<LineEntry[]>([])
+  const [lineTyped, setLineTyped] = useState(GREETING_LINES.length === 0)
   const [done, setDone] = useState(false)
-  const entryKeyRef = useRef(0)
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const [carouselIdx, setCarouselIdx] = useState(0)
-
-  const clear = () => {
-    if (timerRef.current) clearTimeout(timerRef.current)
-    if (intervalRef.current) clearInterval(intervalRef.current)
-  }
+  const firstVisible = Math.max(0, lineIdx + 1 - VISIBLE_LINE_COUNT)
+  const visibleLines = GREETING_LINES.slice(firstVisible, lineIdx + 1)
 
   useEffect(() => {
-    if (lineIdx >= GREETING_LINES.length) {
-      timerRef.current = setTimeout(() => {
-        setDone(true)
-        try { localStorage.setItem(HAS_SEEN_GREETING_KEY, 'true') } catch (_) {}
-      }, 1200)
-      return clear
-    }
-
-    const lineText = GREETING_LINES[lineIdx]
-    const id = entryKeyRef.current++
-
-    setEntries((prev) => {
-      const next = [...prev, { id, lineIdx, text: '', charIdx: 0 }]
-      return next.length > VISIBLE_LINE_COUNT ? next.slice(next.length - VISIBLE_LINE_COUNT) : next
-    })
-
-    // Ảnh xoay ngay lập tức khi dòng chữ mới vừa được khởi tạo
-    setCarouselIdx(lineIdx % MEMORIES.length)
-
-    let charIdx = 0
-    intervalRef.current = setInterval(() => {
-      charIdx++
-      setEntries((prev) =>
-        prev.map((e) =>
-          e.id === id ? { ...e, text: lineText.slice(0, charIdx), charIdx } : e
-        )
-      )
-      if (charIdx >= lineText.length) {
-        clearInterval(intervalRef.current!)
-        timerRef.current = setTimeout(() => setLineIdx((p) => p + 1), LINE_PAUSE)
-      }
-    }, CHAR_SPEED)
-
-    return clear
-  }, [lineIdx, onComplete])
+    if (!lineTyped) return
+    const isLastLine = lineIdx >= GREETING_LINES.length - 1
+    const timer = setTimeout(
+      () => {
+        if (isLastLine) {
+          setDone(true)
+          try {
+            localStorage.setItem(HAS_SEEN_GREETING_KEY, 'true')
+          } catch (err) {
+            console.warn('Không lưu được trạng thái đã xem lời chúc:', err)
+          }
+        } else {
+          setLineTyped(false)
+          setLineIdx(lineIdx + 1)
+        }
+      },
+      isLastLine ? LAST_LINE_PAUSE : LINE_PAUSE
+    )
+    return () => clearTimeout(timer)
+  }, [lineTyped, lineIdx])
 
   return (
     <motion.div
@@ -625,7 +556,7 @@ function GreetingView({
       </motion.button>
 
       <div className="w-full mb-10 flex-shrink-0">
-        <PhotoCarousel3D activeIndex={carouselIdx} />
+        <PhotoCarousel3D activeIndex={lineIdx % MEMORIES.length} />
       </div>
 
       <div
@@ -633,18 +564,15 @@ function GreetingView({
         style={{ minHeight: 130, maxWidth: 580, width: '100%' }}
       >
         <AnimatePresence mode="popLayout" initial={false}>
-          {entries.map((entry, index) => {
-            const isTyping = entry.charIdx < GREETING_LINES[entry.lineIdx]?.length
-            
-            // NÂNG CẤP: Xác định dòng chữ mới nhất (cuối mảng)
-            const isLatest = index === entries.length - 1
+          {visibleLines.map((line, i) => {
+            const idx = firstVisible + i
+            const isLatest = idx === lineIdx
 
             return (
               <motion.p
-                key={entry.id}
+                key={idx}
                 layout
                 initial={{ opacity: 0, y: 32, filter: 'blur(4px)' }}
-                // NÂNG CẤP: Dòng mới giữ nguyên opacity 1, dòng cũ giảm còn 0.35
                 animate={{ 
                   opacity: isLatest ? 1 : 0.35, 
                   y: 0, 
@@ -667,22 +595,13 @@ function GreetingView({
                   fontSize: 'clamp(1.3rem, 4.5vw, 1.95rem)',
                   color: 'hsl(318 40% 88%)',
                   lineHeight: 1.5,
-                  // NÂNG CẤP: Giảm textShadow đối với dòng text cũ
                   textShadow: isLatest 
                     ? '0 2px 20px rgba(200,100,160,0.35)' 
                     : '0 1px 10px rgba(200,100,160,0.15)',
                   marginBottom: '0.55rem',
                 }}
               >
-                {entry.text}
-                {isTyping && (
-                  <motion.span
-                    animate={{ opacity: [1, 0] }}
-                    transition={{ duration: 0.42, repeat: Infinity }}
-                    className="inline-block w-0.5 h-5 ml-1 align-middle"
-                    style={{ background: 'hsl(320 50% 72%)' }}
-                  />
-                )}
+                <GreetingText text={line} onDone={() => setLineTyped(true)} />
               </motion.p>
             )
           })}
@@ -717,8 +636,6 @@ function GreetingView({
   )
 }
 
-// ─── Static Star Field Component ──────────────────────────────────────────────
-
 function StarField({ count, seed }: { count: number; seed: number }) {
   const stars = useMemo(() => {
     if (typeof window === 'undefined') return []
@@ -751,52 +668,35 @@ function StarField({ count, seed }: { count: number; seed: number }) {
   )
 }
 
-// ─── Audio Player Hook ────────────────────────────────────────────────────────
-
 const AMBIENT_MUSIC_URL = asset('/assets/snd/music.mp3')
 
 function useAmbientMusic() {
-  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const trackRef = useRef<Track | null>(null)
   const [muted, setMuted] = useState(false)
-  const [started, setStarted] = useState(false)
-
-  const start = useCallback(() => {
-    if (!audioRef.current) {
-      const audio = new Audio(AMBIENT_MUSIC_URL)
-      audio.loop = true
-      audio.volume = 1
-      audioRef.current = audio
-    }
-    audioRef.current.play().catch(() => {})
-    setStarted(true)
-  }, [])
-
-  const toggleMute = useCallback(() => {
-    if (!audioRef.current) return
-    const next = !muted
-    audioRef.current.muted = next
-    setMuted(next)
-  }, [muted])
 
   useEffect(() => {
-    return () => { audioRef.current?.pause() }
+    const track = createTrack(AMBIENT_MUSIC_URL, { loop: true })
+    trackRef.current = track
+    track.play()
+    return () => track.stop()
   }, [])
 
-  return { start, toggleMute, muted, started }
-}
+  const toggleMute = () => {
+    trackRef.current?.setMuted(!muted)
+    setMuted(!muted)
+  }
 
-// ─── Star Sky View ────────────────────────────────────────────────────────────
+  return { muted, toggleMute }
+}
 
 function StarSkyView({
   onBack,
   onReplayGreeting,
-  musicEnabled,
   onToggleMute,
   musicMuted,
 }: {
   onBack: () => void
   onReplayGreeting: () => void
-  musicEnabled: boolean
   onToggleMute: () => void
   musicMuted: boolean
 }) {
@@ -816,7 +716,7 @@ function StarSkyView({
   const smoothMouseY = useSpring(mouseY, { stiffness: 160, damping: 22 })
   const TOTAL = MEMORIES.length
   const MAGNETIC_RADIUS = 55
-  const showGreetingButton = isGreetingDay()
+  const showGreetingButton = isOccasion('greeting')
 
   useEffect(() => {
     setIsClient(true)
@@ -907,14 +807,13 @@ function StarSkyView({
 
   useEffect(() => { drawCanvas() }, [drawCanvas])
 
-  // ─── Vòng lặp Animation & Tính toán Hover Hợp nhất ──────────────────────────
 useEffect(() => {
     if (isMobile && !enableMovement) {
       setStars((prev) => {
         if (prev.length === 0) return prev
         return prev.map(star => ({ ...star, x: star.baseX, y: star.baseY }))
       })
-      return // Dừng toàn bộ effect tại đây, cứu cánh cho pin điện thoại!
+      return
     }
     let frame: number
     
@@ -927,11 +826,9 @@ useEffect(() => {
       let minDist = 32
 
       if (!isMobile) {
-        // TRÊN PC: Giữ nguyên logic tính lực hút từ trường (Magnetic) + Bổ sung floatX
         setStars((prev) => {
           if (prev.length === 0) return prev
           return prev.map((star, i) => {
-            // ─── THÊM FLOAT X CHO PC ───
             const floatX = enableMovement ? Math.cos(t * star.floatSpeed + star.floatOffset) * 3 : 0
             const floatY = enableMovement ? Math.sin(t * star.floatSpeed + star.floatOffset) * 5 : 0
 
@@ -946,7 +843,6 @@ useEffect(() => {
               my2 = (dy / dist) * force
             }
             
-            // Cộng thêm floatX vào tọa độ tiếp theo của X
             const nextX = star.baseX + floatX + mx2
             const nextY = star.baseY + floatY + my2
 
@@ -961,11 +857,9 @@ useEffect(() => {
         })
         setHoveredStar((prevHovered) => (prevHovered !== closestIdx ? closestIdx : prevHovered))
       } else {
-        // TRÊN MOBILE: Đóng băng tính toán chuột, bổ sung floatX đồng bộ chuyển động xoay tròn
         setStars((prev) => {
           if (prev.length === 0) return prev
           return prev.map((star) => {
-            // ─── THÊM FLOAT X CHO MOBILE ───
             const floatX = Math.cos(t * star.floatSpeed + star.floatOffset) * 3
             const floatY = Math.sin(t * star.floatSpeed + star.floatOffset) * 5
             
@@ -1004,15 +898,12 @@ useEffect(() => {
               key={star.id}
               className="absolute cursor-pointer"
               style={{ left: star.x, top: star.y, transform: 'translate(-50%,-50%)' }}
-              // NÂNG CẤP XỬ LÝ CLICK:
               onClick={(e) => {
-                e.stopPropagation() // Ngăn nổi bọt lệnh click-away của container bọc ngoài
+                e.stopPropagation()
                 if (isMobile) {
                   if (hoveredStar === idx) {
-                    // Chạm lần 2: Mở bung Modal chi tiết
                     setSelectedStar(idx)
                   } else {
-                    // Chạm lần 1: Kích hoạt hiệu ứng sáng sao, lên line Canvas và hiện ảnh preview
                     setHoveredStar(idx)
                   }
                 } else {
@@ -1025,7 +916,7 @@ useEffect(() => {
                 animate={{
                   scale: isHovered ? 2.2 : [1, 1.15, 0.95, 1],
                   opacity: isHovered ? 1 : [0.65, 0.9, 0.75, 0.65],
-                  rotate: isHovered ? 90 : 0, // Xoay nhẹ góc tạo hiệu ứng khúc xạ ánh sáng khi chọn
+                  rotate: isHovered ? 90 : 0,
                 }}
                 transition={{
                   duration: isHovered ? 0.35 : 4,
@@ -1035,7 +926,6 @@ useEffect(() => {
                 }}
                 style={{ width: star.baseSize, height: star.baseSize }}
               >
-                {/* Lớp 1: Hào quang Aura mờ ảo phía sau giúp ngôi sao tách biệt khỏi nền trời */}
                 <motion.div
                   className="absolute rounded-full pointer-events-none blur-[3px]"
                   animate={{
@@ -1049,17 +939,14 @@ useEffect(() => {
                   }}
                 />
 
-                {/* Lớp 2: Ngôi sao 4 cánh nhọn chuẩn hình học sắc nét bằng SVG vẽ vector */}
                 <svg
                   viewBox="0 0 24 24"
                   className="w-full h-full drop-shadow-[0_0_3px_rgba(255,255,255,0.8)]"
                   style={{ fill: isHovered ? '#fff0f8' : '#ffffff' }}
                 >
-                  {/* Toạ độ vẽ chòm sao 4 góc nhọn lofi */}
                   <path d="M12 0L14.8 9.2L24 12L14.8 14.8L12 24L9.2 14.8L0 12L9.2 9.2Z" />
                 </svg>
                 
-                {/* Lớp 3: Tia chớp phụ góc 45 độ (Chỉ bừng lên lấp lánh khi ngôi sao được Hover/Focus) */}
                 <AnimatePresence>
                   {isHovered && (
                     <motion.svg
@@ -1077,7 +964,6 @@ useEffect(() => {
                 </AnimatePresence>
               </motion.div>
               <AnimatePresence>
-                {/* SỬA ĐIỀU KIỆN: Bỏ !isMobile để cho phép điện thoại render ảnh nhỏ xem trước */}
                 {isHovered && (
                   <motion.div
                     initial={{ opacity: 0, scale: 0.8, y: 8 }}
@@ -1085,7 +971,6 @@ useEffect(() => {
                     exit={{ opacity: 0, scale: 0.8, y: 8 }}
                     transition={{ duration: 0.22 }}
                     className="absolute pointer-events-none"
-                    // TỐI ƯU RESPONSIVE: Trên mobile, đưa ảnh căn giữa đặt thẳng đứng lên trên ngôi sao (cách 165px) để ngón tay chạm không che mất ảnh
                     style={{ 
                       left: isMobile ? '50%' : 18, 
                       top: isMobile ? -165 : -18, 
@@ -1234,7 +1119,6 @@ useEffect(() => {
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.82, opacity: 0, y: 18 }}
               transition={{ type: 'spring', stiffness: 100, damping: 18 }}
-              // THAY ĐỔI: Sử dụng w-fit và max-w linh hoạt thay vì max-w-xl cố định
               className="relative mx-4 p-6 text-center w-fit max-w-[calc(100vw-32px)] sm:max-w-[460px]"
               style={{
                 background: 'rgba(45,20,48,0.72)',
@@ -1273,7 +1157,6 @@ useEffect(() => {
                 fallbackIdx={selectedStar}
                 className="mx-auto overflow-hidden flex items-center justify-center"
                 objectFit="contain"
-                // THAY ĐỔI: Bỏ hoàn toàn aspectRatio: '4/3'. Hãy để khung tự co giãn theo ảnh gốc
                 style={{
                   maxHeight: '62vh',
                   maxWidth: '100%',
@@ -1281,7 +1164,6 @@ useEffect(() => {
                   boxShadow: '0 8px 32px rgba(0,0,0,0.45)',
                   background: 'rgba(20, 10, 25, 0.3)',
                 }}
-                // THAY ĐỔI: Ép thẻ img thực tế chạy theo tỉ lệ gốc (auto) và giới hạn chiều cao an toàn
                 imgStyle={{
                   width: 'auto',
                   height: 'auto',
@@ -1297,7 +1179,7 @@ useEffect(() => {
                 className="mt-5 w-full"
                 style={{
                   fontFamily: 'var(--font-display)',
-                  fontSize: 'clamp(1.2rem, 3.8vw, 1.6rem)', // Thu nhỏ nhẹ font size để cân bằng với ảnh dọc
+                  fontSize: 'clamp(1.2rem, 3.8vw, 1.6rem)',
                   color: 'hsl(318 40% 90%)',
                   lineHeight: 1.4,
                   wordBreak: 'break-word'
@@ -1313,36 +1195,20 @@ useEffect(() => {
   )
 }
 
-// ─── Main ─────────────────────────────────────────────────────────────────────
-
-export default function Showroom({ onBack: onBackParent }: { onBack: () => void }) {
+export default function Showroom({ onBack }: { onBack: () => void }) {
   const [phase, setPhase] = useState<ViewPhase>('greeting')
   const [hasSeenGreeting, setHasSeenGreeting] = useState(false)
-  const { start, toggleMute, muted, started } = useAmbientMusic()
+  const { muted, toggleMute } = useAmbientMusic()
 
   useEffect(() => {
     if (typeof window === 'undefined') return
     
-    // Tải toàn bộ ảnh trong MEMORIES cùng một lúc vào bộ nhớ đệm của trình duyệt
     MEMORIES.forEach((memory) => {
       const img = new window.Image()
       img.crossOrigin = 'anonymous'
       img.src = memory.image
     })
   }, [])
-
-  // Handle back button - stop showroom music and return
-  const onBack = useCallback(() => {
-    // Stop the ambient music when leaving showroom
-    try {
-      const audio = document.querySelector('audio') as HTMLAudioElement
-      if (audio) {
-        audio.pause()
-        audio.currentTime = 0
-      }
-    } catch {}
-    onBackParent()
-  }, [onBackParent])
 
   useEffect(() => {
     try {
@@ -1353,10 +1219,6 @@ export default function Showroom({ onBack: onBackParent }: { onBack: () => void 
     } catch (_) {}
   }, [])
 
-  const handleStart = () => {
-    if (!started) start()
-  }
-
   const handleGreetingComplete = () => {
     setHasSeenGreeting(true)
     setPhase('starsky')
@@ -1364,30 +1226,22 @@ export default function Showroom({ onBack: onBackParent }: { onBack: () => void 
 
   const handleReplayGreeting = () => {
     setPhase('greeting')
-    if (!started) start()
   }
 
-  // Auto-play music when entering showroom
-  useEffect(() => {
-    start()
-  }, [])
-
   return (
-    <div onClick={handleStart}>
+    <div>
       <AnimatePresence mode="wait">
         {phase === 'greeting' ? (
           <GreetingView
             key={hasSeenGreeting ? 'greeting-replay' : 'greeting-first'}
             onComplete={handleGreetingComplete}
             onBack={onBack}
-            musicEnabled={started}
           />
         ) : (
           <StarSkyView
             key="starsky"
             onBack={onBack}
             onReplayGreeting={handleReplayGreeting}
-            musicEnabled={started}
             onToggleMute={toggleMute}
             musicMuted={muted}
           />

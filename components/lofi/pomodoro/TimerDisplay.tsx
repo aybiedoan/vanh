@@ -10,7 +10,7 @@ function OdometerDigit({ value }: { value: string }) {
   const changed = prev.current !== value
   useEffect(() => { prev.current = value })
   return (
-    <span className="odometer-clip" style={{ width: '0.62em' }}>
+    <span className="odometer-clip" style={{ width: '0.66em', textAlign: 'center' }}>
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.span
           key={value}
@@ -62,7 +62,6 @@ export default function TimerDisplay({
 
   return (
     <div className="flex flex-col items-center select-none pointer-events-none">
-      {/* Sub-label = tên chế độ */}
       <p
         className="tracking-widest uppercase mb-4"
         style={{
@@ -76,7 +75,6 @@ export default function TimerDisplay({
         {meta.label}
       </p>
 
-      {/* Numbers */}
       <div className="flex items-end gap-2 md:gap-4">
         {units.map((u, i) => (
           <div key={u.label} className="flex items-end gap-2 md:gap-4">
@@ -84,10 +82,10 @@ export default function TimerDisplay({
               <span
                 className="leading-none"
                 style={{
-                  fontFamily: 'var(--font-display)',
+                  fontFamily: 'var(--font-body)',
+                  fontWeight: 600,
                   fontSize: 'clamp(3.5rem, 4.2vw, 3.75rem)',
                   color: hue,
-                  textShadow: `0 0 40px hsl(${meta.hue} ${meta.sat}% ${meta.light}% / 0.6)`,
                   lineHeight: 1,
                 }}
               >
@@ -107,8 +105,8 @@ export default function TimerDisplay({
             </div>
             {i < units.length - 1 && (
               <span
-                className="mb-4 opacity-40 text-2xl leading-none"
-                style={{ color: hue, fontFamily: 'var(--font-display)' }}
+                className="self-start opacity-70 leading-none"
+                style={{ color: hue, fontFamily: 'var(--font-body)', fontWeight: 600, fontSize: '3rem' }}
               >
                 :
               </span>
@@ -117,7 +115,6 @@ export default function TimerDisplay({
         ))}
       </div>
 
-      {/* Chu kỳ (vị trí tagline) */}
       <p
         className="mt-6 text-sm italic text-center"
         style={{ fontFamily: 'var(--font-body)', color: hue, opacity: 0.95 }}
