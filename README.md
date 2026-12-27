@@ -1,33 +1,41 @@
-# v0-lofi-exam-canvas
+# vanh
 
-This is a [Next.js](https://nextjs.org) project bootstrapped with [v0](https://v0.app).
+Góc học lofi: đồng hồ Pomodoro, playlist YouTube và một phòng quà nhỏ. Viết bằng Next.js, xuất ra trang tĩnh.
 
-## Built with v0
+Trang chạy tại https://aybiedoan.github.io/vanh/
 
-This repository is linked to a [v0](https://v0.app) project. You can continue developing by visiting the link below -- start new chats to make changes, and v0 will push commits directly to this repo. Every merge to `main` will automatically deploy.
-
-[Continue working on v0 →](https://v0.app/chat/projects/prj_UxIHzmClJCF5EuzeHi89hrNtKg0L)
-
-## Getting Started
-
-First, run the development server:
+## Chạy trên máy
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Mở http://localhost:3000. Khi dev, trang nằm ở `/`; bản production nằm ở `/vanh`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Lệnh | Việc |
+|---|---|
+| `npm run dev` | Chạy bản phát triển |
+| `npm test` | Chạy test trong `tests/` (cần Node 22.18 trở lên) |
+| `npm run build` | Xuất trang tĩnh ra `out/`; thư mục này không đưa vào git |
 
-## Learn More
+## Deploy
 
-To learn more, take a look at the following resources:
+Mỗi lần `main` thay đổi, `.github/workflows/deploy.yml` build rồi đưa trang lên GitHub Pages.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-- [v0 Documentation](https://v0.app/docs) - learn about v0 and how to use it.
+Trong **Settings → Pages**, mục **Source** phải là **GitHub Actions**. Nếu để "Deploy from a branch", GitHub sẽ đưa chính file README này lên thay cho trang web.
+
+## Sửa nội dung
+
+- Ảnh và chú thích: `data/showroom-data.ts`, ảnh đặt trong `public/assets/img/` dạng `.webp`. `scripts/compress_images.py` giúp đổi và nén ảnh.
+- Các dịp trong năm: `lib/occasions.ts`, tính theo giờ Việt Nam.
+- Ý đồ hình ảnh của từng cảnh: `docs/treatment.md`.
+
+## Cấu trúc
+
+| Thư mục | Nội dung |
+|---|---|
+| `app/` | Trang chính, màu và hiệu ứng dùng chung |
+| `components/lofi/` | Các cảnh và thẻ trên màn hình |
+| `lib/`, `hooks/` | Luật Pomodoro, hàng đợi nhạc, âm thanh, cách rải sao |
+| `tests/` | Test cho các phần trong `lib/` |
