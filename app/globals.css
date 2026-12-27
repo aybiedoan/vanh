@@ -11,6 +11,8 @@
   --font-display: 'Ms Madi', cursive;
   --font-body: 'Quicksand', sans-serif;
   --radius: 0.625rem;
+  --book-light: rgb(254 233 188);
+  --dusk: linear-gradient(180deg, #5b3d73 0%, #7f4d82 35%, #ab6389 70%, #d08a99 100%);
 }
 
 @theme inline {

@@ -8,6 +8,8 @@ import { asset } from '@/lib/asset'
 import { createTrack, type Track } from '@/lib/audio/background'
 import { isOccasion } from '@/lib/occasions'
 import { useTypewriter } from '@/hooks/useTypewriter'
+import { bookPoint, farthestCorner } from '@/lib/book-light'
+import { hasSeenGreeting, markGreetingSeen } from '@/lib/greeting-seen'
 
 type Star = {
   id: number
@@ -29,7 +31,21 @@ type DecorativeStar = {
 
 type ViewPhase = 'greeting' | 'starsky'
 
-const HAS_SEEN_GREETING_KEY = 'showroom_has_seen_greeting'
+const GLASS: React.CSSProperties = {
+  background: 'rgba(255, 220, 235, 0.12)',
+  backdropFilter: 'blur(12px)',
+  border: '1px solid rgba(255, 200, 220, 0.28)',
+  color: '#ffe3f1',
+  cursor: 'pointer',
+}
+
+const GLASS_PILL: React.CSSProperties = {
+  ...GLASS,
+  borderRadius: 40,
+  padding: '8px 18px',
+  fontFamily: 'var(--font-body)',
+  fontSize: '0.82rem',
+}
 
 function seededRandom(seed: number) {
   let s = seed
@@ -435,8 +451,8 @@ function PhotoCarousel3D({ activeIndex }: { activeIndex: number }) {
                     ? '2px solid rgba(255,200,230,0.8)'
                     : '1.5px solid rgba(255,200,230,0.2)',
                   boxShadow: isFront
-                    ? '0 0 32px rgba(255,160,210,0.6), 0 12px 40px rgba(0,0,0,0.5)'
-                    : '0 6px 20px rgba(0,0,0,0.35)',
+                    ? '0 0 32px rgba(255,200,225,0.55)'
+                    : 'none',
                   background: 'rgba(40,20,40,0.6)',
                   transition: 'width 0.4s ease, height 0.4s ease, box-shadow 0.4s ease, border 0.4s ease, filter 0.4s ease',
                   filter: isFront ? 'none' : 'brightness(0.6)',
@@ -499,11 +515,7 @@ function GreetingView({
       () => {
         if (isLastLine) {
           setDone(true)
-          try {
-            localStorage.setItem(HAS_SEEN_GREETING_KEY, 'true')
-          } catch (err) {
-            console.warn('Không lưu được trạng thái đã xem lời chúc:', err)
-          }
+          markGreetingSeen()
         } else {
           setLineTyped(false)
           setLineIdx(lineIdx + 1)
@@ -521,9 +533,6 @@ function GreetingView({
       exit={{ opacity: 0 }}
       transition={{ duration: 0.6 }}
       className="fixed inset-0 flex flex-col items-center justify-center overflow-hidden"
-      style={{
-        background: 'linear-gradient(180deg, #130818 0%, #220f30 35%, #2e1240 65%, #3a1548 100%)',
-      }}
     >
       <StarField count={300} seed={55} />
 
@@ -537,19 +546,7 @@ function GreetingView({
         animate={{ opacity: 1 }}
         transition={{ delay: 0.3 }}
         className="absolute top-6 left-6 flex items-center gap-2"
-        style={{
-          background: 'rgba(55,25,55,0.6)',
-          backdropFilter: 'blur(16px)',
-          border: '1px solid rgba(255,175,220,0.18)',
-          borderRadius: 40,
-          padding: '8px 18px',
-          fontFamily: 'var(--font-body)',
-          fontSize: '0.82rem',
-          color: 'hsl(320 55% 84%)',
-          cursor: 'pointer',
-          boxShadow: '0 4px 14px rgba(0,0,0,0.3)',
-          zIndex: 50,
-        }}
+        style={{ ...GLASS_PILL, zIndex: 50 }}
       >
         <ArrowLeft size={14} />
         <span>Trở về</span>
@@ -619,12 +616,9 @@ function GreetingView({
             whileTap={{ scale: 0.95 }}
             className="mt-8 px-8 py-2.5 rounded-full cursor-pointer"
             style={{
-              background: 'rgba(60,25,60,0.55)',
-              backdropFilter: 'blur(14px)',
-              border: '1px solid rgba(255,175,220,0.18)',
+              ...GLASS,
               fontFamily: 'var(--font-body)',
               fontSize: '0.85rem',
-              color: 'hsl(320 50% 80%)',
               letterSpacing: '0.05em',
             }}
           >
@@ -649,8 +643,16 @@ function StarField({ count, seed }: { count: number; seed: number }) {
     }))
   }, [count, seed])
 
+  const origin = bookPoint(window.innerWidth, window.innerHeight)
+
   return (
-    <div className="absolute inset-0 overflow-hidden pointer-events-none">
+    <motion.div
+      initial={{ opacity: 0, scale: 1.25 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 1.6, ease: 'easeOut' }}
+      style={{ transformOrigin: `${origin.x}px ${origin.y}px` }}
+      className="absolute inset-0 pointer-events-none"
+    >
       {stars.map((s) => (
         <div
           key={s.id}
@@ -660,15 +662,17 @@ function StarField({ count, seed }: { count: number; seed: number }) {
             top: `${s.y}%`,
             width: s.size,
             height: s.size,
-            background: `rgba(240, 220, 255, ${s.opacity})`,
+            background: `rgba(255, 244, 224, ${s.opacity})`,
           }}
         />
       ))}
-    </div>
+    </motion.div>
   )
 }
 
 const AMBIENT_MUSIC_URL = asset('/assets/snd/music.mp3')
+const AMBIENT_FADE_MS = 1200
+const STAR_SPREAD_SEC = 0.7
 
 function useAmbientMusic() {
   const trackRef = useRef<Track | null>(null)
@@ -677,7 +681,7 @@ function useAmbientMusic() {
   useEffect(() => {
     const track = createTrack(AMBIENT_MUSIC_URL, { loop: true })
     trackRef.current = track
-    track.play()
+    track.fadeIn(AMBIENT_FADE_MS)
     return () => track.stop()
   }, [])
 
@@ -753,34 +757,10 @@ function StarSkyView({
     canvas.width = dimensions.width
     canvas.height = dimensions.height
 
-    const bg = ctx.createLinearGradient(0, 0, 0, dimensions.height)
-    bg.addColorStop(0, '#0f0618')
-    bg.addColorStop(0.3, '#1c0b28')
-    bg.addColorStop(0.65, '#270f38')
-    bg.addColorStop(1, '#311244')
-    ctx.fillStyle = bg
-    ctx.fillRect(0, 0, dimensions.width, dimensions.height)
-
-    const blobs = [
-      { cx: 0.18, cy: 0.28, r: 0.38, c: 'rgba(110,35,90,0.1)' },
-      { cx: 0.78, cy: 0.68, r: 0.32, c: 'rgba(140,50,110,0.09)' },
-      { cx: 0.5, cy: 0.15, r: 0.25, c: 'rgba(90,25,80,0.07)' },
-    ]
-    blobs.forEach(({ cx, cy, r, c }) => {
-      const g = ctx.createRadialGradient(
-        cx * dimensions.width, cy * dimensions.height, 0,
-        cx * dimensions.width, cy * dimensions.height, r * dimensions.width
-      )
-      g.addColorStop(0, c)
-      g.addColorStop(1, 'transparent')
-      ctx.fillStyle = g
-      ctx.fillRect(0, 0, dimensions.width, dimensions.height)
-    })
-
     decorativeStars.forEach((s) => {
       ctx.beginPath()
       ctx.arc(s.x, s.y, s.size / 2, 0, Math.PI * 2)
-      ctx.fillStyle = `rgba(235, 215, 255, ${s.opacity})`
+      ctx.fillStyle = `rgba(255, 244, 224, ${s.opacity})`
       ctx.fill()
     })
 
@@ -875,6 +855,9 @@ useEffect(() => {
     return () => cancelAnimationFrame(frame)
   }, [isMobile, smoothMouseX, smoothMouseY])
 
+  const book = bookPoint(dimensions.width, dimensions.height)
+  const reach = farthestCorner(dimensions.width, dimensions.height, book)
+
   const getMemory = (idx: number): MemoryItem =>
     MEMORIES[idx] || { image: getFallbackImage(idx), caption: '' }
 
@@ -897,6 +880,12 @@ useEffect(() => {
             <motion.div
               key={star.id}
               className="absolute cursor-pointer"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{
+                duration: 0.5,
+                delay: (Math.hypot(star.baseX - book.x, star.baseY - book.y) / reach) * STAR_SPREAD_SEC,
+              }}
               style={{ left: star.x, top: star.y, transform: 'translate(-50%,-50%)' }}
               onClick={(e) => {
                 e.stopPropagation()
@@ -984,10 +973,8 @@ useEffect(() => {
                         width: 120,
                         height: 150,
                         borderRadius: 10,
-                        background: 'rgba(55,25,55,0.6)',
-                        backdropFilter: 'blur(12px)',
-                        border: '1px solid rgba(255,175,220,0.3)',
-                        boxShadow: '0 8px 28px rgba(0,0,0,0.4)',
+                        background: GLASS.background,
+                        border: GLASS.border,
                       }}
                     >
                       <PreloadedImage
@@ -1012,19 +999,7 @@ useEffect(() => {
         animate={{ opacity: 1 }}
         transition={{ delay: 0.5 }}
         className="absolute top-6 left-6 flex items-center gap-2"
-        style={{
-          background: 'rgba(55,25,55,0.6)',
-          backdropFilter: 'blur(16px)',
-          border: '1px solid rgba(255,175,220,0.18)',
-          borderRadius: 40,
-          padding: '8px 18px',
-          fontFamily: 'var(--font-body)',
-          fontSize: '0.82rem',
-          color: 'hsl(320 55% 84%)',
-          cursor: 'pointer',
-          boxShadow: '0 4px 14px rgba(0,0,0,0.3)',
-          zIndex: 50,
-        }}
+        style={{ ...GLASS_PILL, zIndex: 50 }}
       >
         <ArrowLeft size={14} />
         <span>Trở về</span>
@@ -1043,12 +1018,7 @@ useEffect(() => {
             width: 38,
             height: 38,
             borderRadius: '50%',
-            background: 'rgba(55,25,55,0.6)',
-            backdropFilter: 'blur(16px)',
-            border: '1px solid rgba(255,175,220,0.18)',
-            color: 'hsl(320 55% 84%)',
-            cursor: 'pointer',
-            boxShadow: '0 4px 14px rgba(0,0,0,0.3)',
+            ...GLASS,
           }}
         >
           {musicMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
@@ -1063,18 +1033,7 @@ useEffect(() => {
             animate={{ opacity: 1 }}
             transition={{ delay: 0.7 }}
             className="flex items-center gap-2"
-            style={{
-              background: 'rgba(55,25,55,0.6)',
-              backdropFilter: 'blur(16px)',
-              border: '1px solid rgba(255,175,220,0.18)',
-              borderRadius: 40,
-              padding: '8px 18px',
-              fontFamily: 'var(--font-body)',
-              fontSize: '0.82rem',
-              color: 'hsl(320 55% 84%)',
-              cursor: 'pointer',
-              boxShadow: '0 4px 14px rgba(0,0,0,0.3)',
-            }}
+            style={GLASS_PILL}
           >
             <Play size={13} />
             <span>Xem lời chúc</span>
@@ -1092,7 +1051,7 @@ useEffect(() => {
             className="fixed inset-0 flex items-center justify-center"
             style={{
               zIndex: 100,
-              background: 'rgba(14,6,22,0.93)',
+              background: 'rgba(91, 61, 115, 0.82)',
               backdropFilter: 'blur(22px)',
             }}
             onClick={() => setSelectedStar(null)}
@@ -1121,11 +1080,10 @@ useEffect(() => {
               transition={{ type: 'spring', stiffness: 100, damping: 18 }}
               className="relative mx-4 p-6 text-center w-fit max-w-[calc(100vw-32px)] sm:max-w-[460px]"
               style={{
-                background: 'rgba(45,20,48,0.72)',
+                background: GLASS.background,
                 backdropFilter: 'blur(26px)',
-                border: '1px solid rgba(255,175,220,0.18)',
+                border: GLASS.border,
                 borderRadius: 22,
-                boxShadow: '0 24px 80px rgba(0,0,0,0.55)',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -1141,10 +1099,7 @@ useEffect(() => {
                   width: 34,
                   height: 34,
                   borderRadius: '50%',
-                  background: 'rgba(75,35,75,0.65)',
-                  border: '1px solid rgba(255,175,220,0.2)',
-                  color: 'hsl(320 55% 84%)',
-                  cursor: 'pointer',
+                  ...GLASS,
                   zIndex: 10,
                 }}
               >
@@ -1161,8 +1116,6 @@ useEffect(() => {
                   maxHeight: '62vh',
                   maxWidth: '100%',
                   borderRadius: 14,
-                  boxShadow: '0 8px 32px rgba(0,0,0,0.45)',
-                  background: 'rgba(20, 10, 25, 0.3)',
                 }}
                 imgStyle={{
                   width: 'auto',
@@ -1196,8 +1149,7 @@ useEffect(() => {
 }
 
 export default function Showroom({ onBack }: { onBack: () => void }) {
-  const [phase, setPhase] = useState<ViewPhase>('greeting')
-  const [hasSeenGreeting, setHasSeenGreeting] = useState(false)
+  const [phase, setPhase] = useState<ViewPhase>(() => (hasSeenGreeting() ? 'starsky' : 'greeting'))
   const { muted, toggleMute } = useAmbientMusic()
 
   useEffect(() => {
@@ -1210,17 +1162,7 @@ export default function Showroom({ onBack }: { onBack: () => void }) {
     })
   }, [])
 
-  useEffect(() => {
-    try {
-      if (localStorage.getItem(HAS_SEEN_GREETING_KEY) === 'true') {
-        setHasSeenGreeting(true)
-        setPhase('starsky')
-      }
-    } catch (_) {}
-  }, [])
-
   const handleGreetingComplete = () => {
-    setHasSeenGreeting(true)
     setPhase('starsky')
   }
 
@@ -1229,11 +1171,11 @@ export default function Showroom({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <div>
+    <div data-scene="showroom" className="fixed inset-0" style={{ background: 'var(--dusk)' }}>
       <AnimatePresence mode="wait">
         {phase === 'greeting' ? (
           <GreetingView
-            key={hasSeenGreeting ? 'greeting-replay' : 'greeting-first'}
+            key="greeting"
             onComplete={handleGreetingComplete}
             onBack={onBack}
           />
