@@ -1,9 +1,10 @@
 'use client'
 
-import { useState, useRef, useCallback } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useState, useRef, useCallback, useEffect } from 'react'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { Sparkles } from 'lucide-react'
 import { useTypewriter } from '@/hooks/useTypewriter'
+import { bookPoint } from '@/lib/book-light'
 
 const LETTERS = [
   'Cố lên nhé, anh tin em sẽ làm được mà.',
@@ -43,17 +44,18 @@ type Particle = {
   vy: number
 }
 
+type Stage = 'rising' | 'open' | 'reading'
+
+/** Phong thư tự đi qua từng nhịp: bay lên từ quyển sách, mở nắp, rồi tới lá thư. */
+const NEXT_BEAT: Partial<Record<Stage, { stage: Stage; afterMs: number }>> = {
+  rising: { stage: 'open', afterMs: 800 },
+  open: { stage: 'reading', afterMs: 550 },
+}
+
 const EMOJIS = ['❤️', '✨', '🍬', '🔋', '🌸', '💫', '🎀']
 
-export function EnvelopeSVG({
-  flapOpen,
-  paperY,
-  showSeal,
-}: {
-  flapOpen: boolean
-  paperY: number
-  showSeal: boolean
-}) {
+function EnvelopeSVG({ open }: { open: boolean }) {
+  const paperY = 28
   const W = 320
   const H = 220
   const R = 12
@@ -65,7 +67,6 @@ export function EnvelopeSVG({
       height={H}
       style={{
         display: 'block',
-        filter: 'drop-shadow(0 20px 40px rgba(0,0,0,0.35))',
       }}
       overflow="visible"
     >
@@ -94,6 +95,10 @@ export function EnvelopeSVG({
           <rect x="0" y="0" width={W} height={H} rx={R} />
         </clipPath>
 
+        <clipPath id="paperClip">
+          <rect x="0" y={-H} width={W} height={H * 2} rx={R} />
+        </clipPath>
+
         <radialGradient id="sealHighlight" cx="35%" cy="30%">
           <stop offset="0%" stopColor="rgba(255,255,255,0.4)" />
           <stop offset="50%" stopColor="rgba(255,255,255,0.05)" />
@@ -113,7 +118,12 @@ export function EnvelopeSVG({
         clipPath="url(#envelopeClip)"
       />
 
-      <g clipPath="url(#envelopeClip)">
+      <g clipPath="url(#paperClip)">
+        <motion.g
+          initial={false}
+          animate={{ y: open ? -120 : 0 }}
+          transition={{ duration: 0.4, delay: open ? 0.2 : 0, ease: 'easeOut' }}
+        >
         <rect
           x="22"
           y={paperY}
@@ -121,7 +131,6 @@ export function EnvelopeSVG({
           height={H - 10}
           rx="6"
           fill="url(#paperGrad)"
-          style={{ filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.15))' }}
         />
         {Array.from({ length: 9 }).map((_, i) => (
           <line
@@ -135,6 +144,7 @@ export function EnvelopeSVG({
             opacity="0.65"
           />
         ))}
+        </motion.g>
       </g>
 
       <g clipPath="url(#envelopeClip)">
@@ -156,8 +166,8 @@ export function EnvelopeSVG({
         />
       </g>
 
-      {showSeal && (
-        <g style={{ filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.25))' }}>
+      {!open && (
+        <g>
           <circle
             cx={W / 2}
             cy={H * 0.58}
@@ -185,7 +195,6 @@ export function EnvelopeSVG({
             fontSize="16"
             style={{
               userSelect: 'none',
-              filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.3))',
             }}
           >
             ❤️
@@ -198,18 +207,21 @@ export function EnvelopeSVG({
 
 export default function EnergyBubble() {
   const [particles, setParticles] = useState<Particle[]>([])
-  const [showEnvelope, setShowEnvelope] = useState(false)
-  const [stage, setStage] = useState<'closed' | 'opening' | 'open' | 'reading'>('closed')
+  const [stage, setStage] = useState<Stage | null>(null)
+  const [fromBook, setFromBook] = useState({ x: 0, y: 0 })
   const [currentLetter, setCurrentLetter] = useState(LETTERS[0])
   const [hovered, setHovered] = useState(false)
   const counterRef = useRef(0)
 
-  const flapOpen = stage === 'open' || stage === 'reading'
-  const paperY = stage === 'open' || stage === 'reading' ? -80 : 28
-  const showSeal = stage === 'closed' || stage === 'opening'
-  const letterRevealed = stage === 'reading'
+  const reduced = useReducedMotion()
+  const typed = useTypewriter(stage === 'reading' ? currentLetter : '', { speed: 38, delay: 200 })
 
-  const typed = useTypewriter(letterRevealed ? currentLetter : '', { speed: 38 })
+  useEffect(() => {
+    const next = stage && NEXT_BEAT[stage]
+    if (!next) return
+    const timer = setTimeout(() => setStage(next.stage), next.afterMs)
+    return () => clearTimeout(timer)
+  }, [stage])
 
   const triggerParticles = useCallback((clientX: number, clientY: number) => {
     const count = 12
@@ -231,23 +243,12 @@ export default function EnergyBubble() {
     triggerParticles(e.clientX, e.clientY)
     const idx = Math.floor(Math.random() * LETTERS.length)
     setCurrentLetter(LETTERS[idx])
-    setStage('closed')
-    setTimeout(() => setShowEnvelope(true), 200)
+    const book = bookPoint(window.innerWidth, window.innerHeight)
+    setFromBook({ x: book.x - window.innerWidth / 2, y: book.y - window.innerHeight / 2 })
+    setStage(reduced ? 'reading' : 'rising')
   }
 
-  const handleEnvelopeClick = () => {
-    if (stage === 'closed') {
-      setStage('opening')
-      setTimeout(() => setStage('open'), 300)
-    } else if (stage === 'open') {
-      setStage('reading')
-    }
-  }
-
-  const closeModal = () => {
-    setShowEnvelope(false)
-    setStage('closed')
-  }
+  const closeLetter = () => setStage(null)
 
   return (
     <>
@@ -306,64 +307,38 @@ export default function EnergyBubble() {
       </div>
 
       <AnimatePresence>
-        {showEnvelope && (
+        {stage && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={{ opacity: 0, transition: { delay: 0.25, duration: 0.3 } }}
             transition={{ duration: 0.4 }}
-            className="fixed inset-0 flex items-center justify-center"
+            className="fixed inset-0 grid place-items-center"
             style={{
               zIndex: 10000,
-              background: 'radial-gradient(ellipse at 50% 40%, rgba(70,30,55,0.88) 0%, rgba(20,10,28,0.96) 100%)',
-              backdropFilter: 'blur(20px)',
+              background: 'radial-gradient(ellipse at 50% 45%, rgba(255,232,238,0.62) 0%, rgba(255,205,222,0.4) 100%)',
+              backdropFilter: 'blur(7px)',
+              WebkitBackdropFilter: 'blur(7px)',
             }}
-            onClick={closeModal}
+            onClick={closeLetter}
           >
-            <div className="absolute inset-0 pointer-events-none overflow-hidden">
-              {Array.from({ length: 18 }).map((_, i) => (
-                <motion.div
-                  key={i}
-                  className="absolute rounded-full"
-                  style={{
-                    width: 1 + Math.random() * 2.5,
-                    height: 1 + Math.random() * 2.5,
-                    background: `hsla(${330 + Math.random() * 30}, 70%, 82%, ${0.25 + Math.random() * 0.3})`,
-                    left: `${Math.random() * 100}%`,
-                    top: `${Math.random() * 100}%`,
-                  }}
-                  animate={{ y: [0, -24, 0], opacity: [0.25, 0.55, 0.25] }}
-                  transition={{
-                    duration: 4 + Math.random() * 3,
-                    repeat: Infinity,
-                    delay: Math.random() * 3,
-                    ease: 'easeInOut',
-                  }}
-                />
-              ))}
-            </div>
-
-            <AnimatePresence mode="wait">
-              {!letterRevealed ? (
+            <AnimatePresence propagate>
+              {stage !== 'reading' ? (
                 <motion.div
                   key="envelope-stage"
-                  initial={{ scale: 0.72, opacity: 0, y: 24 }}
-                  animate={{ scale: 1, opacity: 1, y: 0 }}
-                  exit={{ scale: 0.88, opacity: 0, y: -30, transition: { duration: 0.35, ease: 'easeIn' } }}
-                  transition={{ type: 'spring', stiffness: 140, damping: 20, mass: 0.9 }}
-                  className="relative flex flex-col items-center"
+                  initial={{ ...fromBook, scale: 0.1, opacity: 0 }}
+                  animate={{ x: 0, y: 0, scale: 1, opacity: 1 }}
+                  exit={{ y: 70, opacity: 0, transition: { duration: 0.3, ease: 'easeIn' } }}
+                  transition={{ duration: 0.7, ease: [0.2, 0.7, 0.2, 1], opacity: { duration: 0.2 } }}
+                  className="relative [grid-area:1/1]"
                   style={{ perspective: 1000 }}
                   onClick={(e) => {
                     e.stopPropagation()
-                    handleEnvelopeClick()
+                    setStage('reading')
                   }}
                 >
-                  <div className="relative cursor-pointer select-none" style={{ width: 320, height: 220 }}>
-                    <EnvelopeSVG
-                      flapOpen={flapOpen}
-                      paperY={paperY}
-                      showSeal={showSeal}
-                    />
+                  <div className="relative isolate cursor-pointer select-none" style={{ width: 320, height: 220 }}>
+                    <EnvelopeSVG open={stage === 'open'} />
 
                     <motion.div
                       className="absolute left-0 top-0 overflow-hidden pointer-events-none"
@@ -372,15 +347,10 @@ export default function EnergyBubble() {
                         height: 220 * 0.52,
                         transformOrigin: 'top center',
                         transformStyle: 'preserve-3d',
-                        zIndex: 10,
                       }}
-                      animate={{ rotateX: flapOpen ? -175 : 0 }}
-                      transition={{
-                        type: 'spring',
-                        stiffness: 45,
-                        damping: 14,
-                        mass: 1.1,
-                      }}
+                      initial={{ zIndex: 10 }}
+                      animate={stage === 'open' ? { rotateX: -175, zIndex: -1 } : { rotateX: 0, zIndex: 10 }}
+                      transition={{ duration: 0.35, ease: 'easeInOut', zIndex: { delay: 0.17, duration: 0 } }}
                     >
                       <svg
                         viewBox="0 0 320 114"
@@ -429,36 +399,31 @@ export default function EnergyBubble() {
                       </svg>
                     </motion.div>
                   </div>
-
-                  <motion.p
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 0.65, y: 0 }}
-                    transition={{ delay: 0.5 }}
-                    className="mt-8 text-xs tracking-widest uppercase text-center"
-                    style={{ fontFamily: 'var(--font-body)', color: 'hsl(330 60% 85%)' }}
-                  >
-                    {flapOpen ? 'chạm lần nữa để đọc thư' : 'chạm phong thư để mở'}
-                  </motion.p>
                 </motion.div>
               ) : (
                 <motion.div
                   key="letter-card"
-                  initial={{ opacity: 0, scale: 0.75, y: 40, rotateX: 8 }}
-                  animate={{ opacity: 1, scale: 1, y: 0, rotateX: 0 }}
-                  exit={{ opacity: 0, scale: 0.85, y: 20 }}
-                  transition={{ type: 'spring', stiffness: 100, damping: 18, mass: 0.95, delay: 0.05 }}
-                  className="relative flex flex-col items-center"
+                  initial={{ opacity: 0, scale: 0.6, y: -70 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{
+                    ...fromBook,
+                    opacity: 0,
+                    scale: 0.1,
+                    transition: { duration: 0.45, ease: [0.5, 0, 0.5, 1], opacity: { delay: 0.3, duration: 0.15 } },
+                  }}
+                  transition={{ duration: 0.45, ease: [0.2, 0.7, 0.2, 1], opacity: { duration: 0.2 } }}
+                  className="relative flex flex-col items-center [grid-area:1/1]"
                   onClick={(e) => {
                     e.stopPropagation()
-                    closeModal()
+                    closeLetter()
                   }}
                 >
                   <motion.div
                     className="relative flex flex-col items-center px-10 py-11 rounded-2xl overflow-hidden cursor-pointer"
                     style={{
-                      width: 'clamp(300px, 86vw, 460px)',
+                      width: 'min(88vw, 460px)',
                       background: 'linear-gradient(170deg, hsl(46 55% 97%) 0%, hsl(40 50% 94%) 50%, hsl(38 46% 91%) 100%)',
-                      boxShadow: '0 0 0 1px rgba(255,220,200,0.25), 0 28px 72px rgba(0,0,0,0.38), 0 8px 32px rgba(180,90,120,0.18)',
+                      boxShadow: '0 0 60px rgba(254,233,188,0.75)',
                     }}
                     whileHover={{ scale: 1.015 }}
                     transition={{ duration: 0.25 }}
@@ -514,12 +479,13 @@ export default function EnergyBubble() {
                       <motion.span
                         animate={{ opacity: [1, 0] }}
                         transition={{ duration: 0.48, repeat: Infinity }}
-                        className="inline-block w-0.5 h-5 ml-1 align-middle"
+                        className="w-0.5 h-5 ml-1 -mr-1.5 align-middle"
                         style={{
                           background: 'hsl(340 50% 52%)',
                           display: typed.done ? 'none' : 'inline-block',
                         }}
                       />
+                      <span className="opacity-0">{currentLetter.slice(typed.shown.length)}</span>
                     </p>
 
                     <motion.div
@@ -533,10 +499,10 @@ export default function EnergyBubble() {
 
                   <motion.p
                     initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 0.58, y: 0 }}
+                    animate={{ opacity: 0.85, y: 0 }}
                     transition={{ delay: 0.75 }}
                     className="mt-5 text-xs tracking-widest uppercase"
-                    style={{ fontFamily: 'var(--font-body)', color: 'hsl(332 60% 84%)' }}
+                    style={{ fontFamily: 'var(--font-body)', color: 'hsl(325 45% 26%)' }}
                   >
                     chạm để đóng
                   </motion.p>

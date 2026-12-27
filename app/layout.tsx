@@ -9,7 +9,7 @@ const quicksand = Quicksand({
 })
 
 const msMadi = Ms_Madi({
-  subsets: ['latin'],
+  subsets: ['latin', 'vietnamese'],
   weight: ['400'],
   variable: '--font-ms-madi',
 })
