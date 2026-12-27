@@ -82,3 +82,4 @@ Luồng sinh nhật và thư tỏ tình giữ nguyên. Nếu cảnh 2 và 3 ổn
 - **Chuột:** rê vào sao thì có ảnh xem trước. Sao đứng yên, không chạy theo con trỏ.
 - **Hình sao:** đốm sáng mềm, ánh trắng, kem, hồng, tím nhạt. Chỉ 6 sao sáng nhất có tia; sao khác mọc tia khi rê chuột tới hoặc khi đang tải ảnh.
 - **Bố cục:** vùng chạm 44 px, không đè nhau từ màn 320 px trở lên (`lib/star-layout.ts`).
+- **Trái tim:** xem đủ mọi tấm rồi đóng ảnh, các sao cùng bụi sao tụ thành khối trái tim 3D, xoay nhẹ và đập 8 nhịp rồi tan về trời. Chạm để kết thúc sớm. Sau đó có nút trái tim cạnh nút loa để xem lại. Vẽ bằng canvas 2D, không thêm thư viện. Giảm chuyển động thì trái tim hiện dần và đứng yên.

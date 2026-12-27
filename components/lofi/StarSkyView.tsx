@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ArrowLeft, ChevronLeft, ChevronRight, Play, Volume2, VolumeX, X } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Heart, Play, Volume2, VolumeX, X } from 'lucide-react'
 import { MEMORIES, getFallbackImage } from '@/data/showroom-data'
 import { useTypewriter } from '@/hooks/useTypewriter'
 import { bookPoint, farthestCorner } from '@/lib/book-light'
@@ -11,6 +11,7 @@ import { seededRandom } from '@/lib/random'
 import { readSeenPhotos, saveSeenPhotos } from '@/lib/seen-photos'
 import { STAR_HIT, layoutStars, nearestStars, type Star } from '@/lib/star-layout'
 import { GLASS, GLASS_PILL } from './glass'
+import HeartOfStars from './HeartOfStars'
 
 const STAR_SPREAD_SEC = 0.7
 /** Ánh trắng, kem, hồng, tím nhạt. */
@@ -18,6 +19,8 @@ const STAR_TINTS = ['255 255 255', '255 238 214', '255 214 232', '230 218 255']
 const SEEN_TINT = '255 206 120'
 const PREVIEW = { width: 120, height: 150, gap: 24, edge: 8 }
 const SWIPE_PX = 60
+/** Chờ ảnh cuối thu về ngôi sao rồi trái tim mới bắt đầu. */
+const HEART_WAIT_MS = 700
 
 const PINK_GLASS: React.CSSProperties = {
   background: 'rgba(255, 236, 243, 0.72)',
@@ -58,6 +61,7 @@ export default function StarSkyView({
   const [loading, setLoading] = useState<number | null>(null)
   const [photo, setPhoto] = useState<OpenPhoto | null>(null)
   const [seen, setSeen] = useState(readSeenPhotos)
+  const [heart, setHeart] = useState<'soon' | 'shown' | null>(null)
   const skyRef = useRef<HTMLDivElement>(null)
   const wanted = useRef<number | null>(null)
   const returnTo = useRef<number | null>(null)
@@ -72,6 +76,8 @@ export default function StarSkyView({
   const stars = useMemo(() => layoutStars(MEMORIES.length, size.width, size.height), [size])
   const book = bookPoint(size.width, size.height)
   const reach = farthestCorner(size.width, size.height, book)
+  const complete = MEMORIES.every((m) => seen.includes(m.image))
+  const wasComplete = useRef(complete)
   const inviting = seen.length === 0 ? nearestStars(stars, book, 1)[0] : null
 
   const open = useCallback(async (idx: number, direction: OpenPhoto['direction'] = 0) => {
@@ -82,6 +88,7 @@ export default function StarSkyView({
     setLoading(null)
     setHovered(null)
     setPhoto({ idx, src, direction })
+    setHeart((h) => (h === 'shown' ? 'soon' : h))
     setSeen((prev) => (prev.includes(MEMORIES[idx].image) ? prev : [...prev, MEMORIES[idx].image]))
     loadPhoto(wrap(idx + 1))
     loadPhoto(wrap(idx - 1))
@@ -115,6 +122,24 @@ export default function StarSkyView({
   }, [photo])
 
   const isOpen = photo !== null
+  const heartShown = heart === 'shown'
+
+  useEffect(() => {
+    if (complete && !wasComplete.current) setHeart('soon')
+    wasComplete.current = complete
+  }, [complete])
+
+  useEffect(() => {
+    if (heart !== 'soon' || isOpen) return
+    const id = setTimeout(() => {
+      setHovered(null)
+      setHeart('shown')
+    }, HEART_WAIT_MS)
+    return () => clearTimeout(id)
+  }, [heart, isOpen])
+
+  const endHeart = useCallback(() => setHeart(null), [])
+
   useEffect(() => {
     if (!isOpen) return
     const onKey = (e: KeyboardEvent) => {
@@ -137,20 +162,32 @@ export default function StarSkyView({
         <DistantStars width={size.width} height={size.height} />
         {hovered !== null && <Constellation stars={stars} from={hovered} />}
 
-        {stars.map((star, idx) => (
-          <StarButton
-            key={idx}
-            star={star}
-            label={MEMORIES[idx].caption}
-            seen={seen.includes(MEMORIES[idx].image)}
-            active={hovered === idx || loading === idx}
-            inviting={inviting === idx}
-            twinkleDelay={(idx * 0.7) % 4}
-            appearDelay={(Math.hypot(star.x - book.x, star.y - book.y) / reach) * STAR_SPREAD_SEC}
-            onHover={(on) => { if (!returning.current) setHovered(on ? idx : null) }}
-            onOpen={() => open(idx)}
-          />
-        ))}
+        <div
+          inert={heartShown}
+          className="transition-opacity duration-300"
+          style={{ opacity: heartShown ? 0 : 1 }}
+        >
+          {stars.map((star, idx) => (
+            <StarButton
+              key={idx}
+              star={star}
+              label={MEMORIES[idx].caption}
+              seen={seen.includes(MEMORIES[idx].image)}
+              active={hovered === idx || loading === idx}
+              inviting={inviting === idx}
+              twinkleDelay={(idx * 0.7) % 4}
+              appearDelay={(Math.hypot(star.x - book.x, star.y - book.y) / reach) * STAR_SPREAD_SEC}
+              onHover={(on) => { if (!returning.current) setHovered(on ? idx : null) }}
+              onOpen={() => open(idx)}
+            />
+          ))}
+        </div>
+
+        <AnimatePresence>
+          {heartShown && (
+            <HeartOfStars key="heart" stars={stars} width={size.width} height={size.height} onDone={endHeart} />
+          )}
+        </AnimatePresence>
 
         <AnimatePresence>
           {hovered !== null && !isOpen && <Preview key={hovered} idx={hovered} star={stars[hovered]} sky={size} />}
@@ -170,6 +207,21 @@ export default function StarSkyView({
         </motion.button>
 
         <div className="absolute top-6 right-6 flex items-center gap-2" style={{ zIndex: 50 }}>
+          {complete && (
+            <motion.button
+              onClick={() => { setHovered(null); setHeart(heartShown ? null : 'shown') }}
+              whileHover={{ scale: 1.08 }}
+              whileTap={{ scale: 0.94 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.6 }}
+              aria-label="Xếp sao thành trái tim"
+              className="flex items-center justify-center"
+              style={{ width: 38, height: 38, borderRadius: '50%', ...GLASS }}
+            >
+              <Heart size={15} />
+            </motion.button>
+          )}
           <motion.button
             onClick={onToggleMute}
             whileHover={{ scale: 1.08 }}
